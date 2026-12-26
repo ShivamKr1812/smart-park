@@ -14,17 +14,17 @@ export default function FilterBar({ filters, setFilters }) {
     setFilters({ ...filters, [e.target.name]: e.target.checked });
 
   return (
-    <div className="glass-card" style={{ padding: '1.2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem', border: '1px solid var(--border)' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'between', alignItems: 'center' }}>
+    <div className="glass-card" style={{ padding: '1rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         
         {/* Vehicle Type Selection */}
         <div style={{ flex: 1, minWidth: '260px' }}>
-          <span className="text-muted text-xs font-semibold uppercase tracking-wider block mb-2">Vehicle Category</span>
+          <span className="text-muted text-xs font-semibold uppercase tracking-wider" style={{ display: 'block', marginBottom: '0.45rem' }}>Vehicle Category</span>
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
             <button
               className={`btn btn-sm ${filters.vehicleType === 'All' ? 'btn-primary' : 'btn-outline'}`}
               onClick={() => setVehicle('All')}
-              style={{ borderRadius: 'var(--radius-md)', padding: '0.5rem 1rem' }}
+              style={{ borderRadius: '8px', padding: '0.42rem 0.85rem' }}
             >
               🌐 All
             </button>
@@ -33,7 +33,7 @@ export default function FilterBar({ filters, setFilters }) {
                 key={vt}
                 className={`btn btn-sm ${filters.vehicleType === vt ? 'btn-primary' : 'btn-outline'}`}
                 onClick={() => setVehicle(vt)}
-                style={{ borderRadius: 'var(--radius-md)', padding: '0.5rem 1rem' }}
+                style={{ borderRadius: '8px', padding: '0.42rem 0.85rem' }}
               >
                 {VEHICLE_ICONS[vt]} {vt}
               </button>
@@ -42,8 +42,8 @@ export default function FilterBar({ filters, setFilters }) {
         </div>
 
         {/* Max price per hour */}
-        <div style={{ width: '160px' }}>
-          <span className="text-muted text-xs font-semibold uppercase tracking-wider block mb-2">Max Price (₹/hr)</span>
+        <div style={{ width: '150px' }}>
+          <span className="text-muted text-xs font-semibold uppercase tracking-wider" style={{ display: 'block', marginBottom: '0.45rem' }}>Max Price (₹/hr)</span>
           <input
             type="number"
             name="maxPrice"
@@ -51,12 +51,12 @@ export default function FilterBar({ filters, setFilters }) {
             onChange={handleChange}
             placeholder="e.g. 80"
             min="0"
-            style={{ padding: '0.5rem 0.8rem', borderRadius: 'var(--radius-md)', fontSize: '0.85rem' }}
+            style={{ padding: '0.46rem 0.75rem', borderRadius: '8px', fontSize: '0.82rem' }}
           />
         </div>
 
         {/* Availability Switch Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', alignSelf: 'end', paddingBottom: '0.4rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingBottom: '0.45rem' }}>
           <input
             type="checkbox"
             id="availableOnly"
@@ -73,9 +73,9 @@ export default function FilterBar({ filters, setFilters }) {
       </div>
 
       {/* Advanced Amenities Filters Section */}
-      <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-        <span className="text-muted text-xs font-semibold uppercase tracking-wider block mb-2.5">Specific Amenities Filters</span>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.2rem', alignItems: 'center' }}>
+      <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
+        <span className="text-muted text-xs font-semibold uppercase tracking-wider" style={{ display: 'block', marginBottom: '0.45rem' }}>Specific Amenities</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.1rem', alignItems: 'center' }}>
           
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: '500', color: 'var(--text-muted)', cursor: 'pointer' }}>
             <input 

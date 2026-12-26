@@ -8,7 +8,6 @@ const jwt = require("jsonwebtoken");
 const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
-const { Pool } = require("pg");
 require("dotenv").config();
 
 const app = express();
@@ -51,114 +50,11 @@ app.use(cors({
   credentials: true
 }));
 
-// Track database connection state
-let usePostgres = false;
+// Track database connection state (DB connect removed — running on local JSON mock)
+const usePostgres = false;
+const pool = null;
 
-// PostgreSQL connection pool with connection pooling options
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/postgres",
-  connectionTimeoutMillis: 5000,
-  idleTimeoutMillis: 30000,
-  max: 10
-});
-
-pool.on('error', (err) => {
-  console.error('Unexpected database pool error:', err.message);
-});
-
-// Test connection and build/migrate PostgreSQL tables
-const initDb = async () => {
-  try {
-    const client = await pool.connect();
-    console.log("Connected to PostgreSQL database successfully.");
-    
-    // Create/Verify Users Table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        name VARCHAR(100),
-        email VARCHAR(150),
-        password VARCHAR(255),
-        phone VARCHAR(20),
-        role VARCHAR(20) DEFAULT 'parker',
-        wallet DECIMAL(10,2) DEFAULT 450.00,
-        vehicles JSONB DEFAULT '[]'::jsonb
-      );
-    `);
-
-    // Run schema migrations for existing tables
-    await client.query(`
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet DECIMAL(10,2) DEFAULT 450.00;
-    `);
-    await client.query(`
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS vehicles JSONB DEFAULT '[]'::jsonb;
-    `);
-
-    // Create/Verify Parkings Table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS parkings (
-        id SERIAL PRIMARY KEY,
-        title VARCHAR(150),
-        location VARCHAR(255),
-        price DECIMAL(10,2),
-        phone VARCHAR(20),
-        owner_id VARCHAR(100),
-        rating DECIMAL(3,2) DEFAULT 0,
-        total_ratings INTEGER DEFAULT 0,
-        slots JSONB,
-        pricing JSONB DEFAULT '{"Car": {"hourly": 50, "daily": 300}, "Bike": {"hourly": 20, "daily": 100}, "EV": {"hourly": 60, "daily": 400}, "Truck": {"hourly": 100, "daily": 700}}'::jsonb
-      );
-    `);
-
-    // Run pricing migration
-    await client.query(`
-      ALTER TABLE parkings ADD COLUMN IF NOT EXISTS pricing JSONB DEFAULT '{"Car": {"hourly": 50, "daily": 300}, "Bike": {"hourly": 20, "daily": 100}, "EV": {"hourly": 60, "daily": 400}, "Truck": {"hourly": 100, "daily": 700}}'::jsonb;
-    `);
-
-    // Create/Verify Bookings Table
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS bookings (
-        id SERIAL PRIMARY KEY,
-        user_id VARCHAR(100),
-        parking_id VARCHAR(100),
-        parking_name VARCHAR(150),
-        location VARCHAR(255),
-        vehicle_type VARCHAR(50),
-        price DECIMAL(10,2),
-        date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        status VARCHAR(50) DEFAULT 'Completed',
-        entry_time TIMESTAMP DEFAULT NULL,
-        exit_time TIMESTAMP DEFAULT NULL,
-        verification_token VARCHAR(255) DEFAULT NULL,
-        vehicle_no VARCHAR(50) DEFAULT NULL
-      );
-    `);
-
-    // Run bookings migrations
-    await client.query(`
-      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS entry_time TIMESTAMP DEFAULT NULL;
-    `);
-    await client.query(`
-      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS exit_time TIMESTAMP DEFAULT NULL;
-    `);
-    await client.query(`
-      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS verification_token VARCHAR(255) DEFAULT NULL;
-    `);
-    await client.query(`
-      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS vehicle_no VARCHAR(50) DEFAULT NULL;
-    `);
-
-    console.log("PostgreSQL schemas verified successfully.");
-    usePostgres = true;
-    client.release();
-  } catch (err) {
-    console.warn("PostgreSQL connection failed:", err.message);
-    console.warn("FALLBACK: Launching server using local JSON database mock (db.json).");
-    usePostgres = false;
-  }
-};
-
-initDb();
+console.log("Database connection disabled. Running server using local JSON database (db.json).");
 
 // ==========================================
 // LOCAL JSON DATABASE MOCK FALLBACK LAYER
@@ -454,7 +350,7 @@ app.get("/health", (req, res) => {
 });
 
 app.get("/", (req, res) => {
-  res.send(`Smart Parking API Running (Engine: ${usePostgres ? 'PostgreSQL' : 'JSON Mock Fallback'})`);
+  res.send(`PARKEASEAI API Running (Engine: ${usePostgres ? 'PostgreSQL' : 'JSON Mock Fallback'})`);
 });
 
 // Auth Routes
@@ -500,52 +396,60 @@ app.post("/signup", async (req, res) => {
   }
 });
 
+// Default fallback credentials (used when DB has no matching user)
+const FALLBACK_USERS = {
+  parker: {
+    _id: "fallback-parker-id",
+    name: process.env.FALLBACK_PARKER_NAME || "Parker User",
+    email: process.env.FALLBACK_PARKER_USER || "user@example.com",
+    password: process.env.FALLBACK_PARKER_PASS || "password",
+    phone: "9998887776",
+    role: "parker",
+    wallet: 450.00,
+    vehicles: []
+  },
+  owner: {
+    _id: "fallback-owner-id",
+    name: process.env.FALLBACK_OWNER_NAME || "Shivam Owner",
+    email: process.env.FALLBACK_OWNER_USER || "shivam12182005@gmail.com",
+    password: process.env.FALLBACK_OWNER_PASS || "shivam123",
+    phone: "9876543210",
+    role: "owner",
+    wallet: 450.00,
+    vehicles: []
+  },
+  admin: {
+    _id: "fallback-admin-id",
+    name: process.env.FALLBACK_ADMIN_NAME || "Admin User",
+    email: process.env.FALLBACK_ADMIN_USER || "admin@smartpark.com",
+    password: process.env.FALLBACK_ADMIN_PASS || "admin123",
+    phone: "9999999999",
+    role: "admin",
+    wallet: 450.00,
+    vehicles: []
+  }
+};
+
 app.post("/login", async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { email, username, password, role } = req.body;
+    const identifier = (email || username || "").trim();
     const userRole = role || 'parker';
     
-    if (!email || !password) {
+    if (!identifier || !password) {
       return res.status(400).json({ error: "Missing credentials" });
     }
 
-    if (usePostgres) {
-      const result = await pool.query(
-        "SELECT * FROM users WHERE email = $1 AND role = $2",
-        [email, userRole]
-      );
-      if (result.rows.length === 0) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-      
-      const row = result.rows[0];
-      
-      // Compare password hashes
-      let isMatch = false;
-      try {
-        isMatch = await bcrypt.compare(password, row.password);
-      } catch (e) {}
+    const db = readDB();
+    const rawMatch = (db.users || []).find(
+      u => u.role === userRole && (
+        (u.email && u.email.toLowerCase() === identifier.toLowerCase()) ||
+        (u.name && u.name.trim().toLowerCase() === identifier.toLowerCase())
+      )
+    );
+    const user = rawMatch ? new DocumentInstance("users", clone(rawMatch)) : null;
 
-      // Fallback for pre-existing unhashed credentials
-      if (!isMatch && password === row.password) {
-        isMatch = true;
-        const newHash = await bcrypt.hash(password, 10);
-        await pool.query("UPDATE users SET password = $1 WHERE id = $2", [newHash, row.id]);
-      }
-
-      if (!isMatch) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-
-      const user = formatUser(row);
-      const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: "24h" });
-      res.json({ token, ...user });
-    } else {
-      const user = await UserMock.findOne({ email, role: userRole });
-      if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-
+    if (user) {
       let isMatch = false;
       try {
         isMatch = await bcrypt.compare(password, user.password);
@@ -562,8 +466,24 @@ app.post("/login", async (req, res) => {
       }
 
       const token = jwt.sign({ id: user._id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: "24h" });
-      res.json({ token, ...user });
+      return res.json({ token, ...user });
     }
+
+    // Fallback username/email & password check
+    const fallback = FALLBACK_USERS[userRole];
+    if (
+      fallback &&
+      (identifier.toLowerCase() === fallback.email.toLowerCase() ||
+        identifier.toLowerCase() === fallback.name.toLowerCase() ||
+        identifier.toLowerCase() === userRole.toLowerCase()) &&
+      password === fallback.password
+    ) {
+      const token = jwt.sign({ id: fallback._id, email: fallback.email, role: fallback.role }, JWT_SECRET, { expiresIn: "24h" });
+      const { password: _pwd, ...safeUser } = fallback;
+      return res.json({ token, ...safeUser });
+    }
+
+    return res.status(401).json({ error: "Invalid credentials" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1104,16 +1024,9 @@ app.put("/rate/:id", async (req, res) => {
 app.listen(PORT, () => console.log(`Server started on port ${PORT} (Hybrid PostgreSQL/Mock engine)`));
 
 // Graceful Shutdown
-const shutdown = async (signal) => {
+const shutdown = (signal) => {
   console.log(`Received ${signal}. Gracefully shutting down backend server...`);
-  try {
-    await pool.end();
-    console.log("Database connection pool closed successfully.");
-    process.exit(0);
-  } catch (err) {
-    console.error("Error closing database connection pool:", err.message);
-    process.exit(1);
-  }
+  process.exit(0);
 };
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

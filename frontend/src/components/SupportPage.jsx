@@ -17,14 +17,14 @@ export default function SupportPage() {
 
   // Chatbot State
   const [messages, setMessages] = useState([
-    { id: 1, sender: 'ai', text: "Hello Shivam! I am your SmartPark AI Assistant. How can I assist you in routing or slot selections today?" }
+    { id: 1, sender: 'ai', text: "Hello Shivam! I am your PARKEASEAI Assistant. How can I assist you in routing or slot selections today?" }
   ]);
   const [chatInput, setChatInput] = useState('');
   const [aiTyping, setAiTyping] = useState(false);
 
   const chips = [
     { label: "Lost QR pass ticket", reply: "If you lost your QR code, simply visit the 'Bookings' tab in your dashboard, click 'Ticket Pass' next to the active booking, and your QR code will be loaded instantly." },
-    { label: "Wallet refund timing", reply: "Refunds for cancelled bookings are credited back to your SmartPark digital wallet instantly. Banking card transfers take 2-4 business days depending on the routing channel." },
+    { label: "Wallet refund timing", reply: "Refunds for cancelled bookings are credited back to your PARKEASEAI digital wallet instantly. Banking card transfers take 2-4 business days depending on the routing channel." },
     { label: "EV Charger failure", reply: "If a designated charging port is offline, park in the spot and report the outlet number via our 'Raise Ticket' form. Our technician will be notified." }
   ];
 
@@ -75,8 +75,8 @@ export default function SupportPage() {
           <h2 style={{ fontSize: '1.7rem', fontWeight: '800' }}>Support Center</h2>
           <p className="text-muted text-sm font-light">Get assistance in real time or raise formal support tickets.</p>
         </div>
-        <a href="mailto:support@smartpark.in" style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: '600', textDecoration: 'none' }}>
-          ✉️ support@smartpark.in
+        <a href="mailto:support@parkeaseai.in" style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: '600', textDecoration: 'none' }}>
+          ✉️ support@parkeaseai.in
         </a>
       </div>
 
@@ -167,7 +167,7 @@ export default function SupportPage() {
             <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: '0.8rem', marginBottom: '0.8rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Cpu size={16} className="text-primary" />
-                <strong style={{ fontSize: '0.9rem' }}>SmartPark AI Assistant</strong>
+                <strong style={{ fontSize: '0.9rem' }}>PARKEASEAI Assistant</strong>
               </div>
               <p className="text-muted text-[10px] mt-0.5">Contactless automated agent replies instantly.</p>
             </div>

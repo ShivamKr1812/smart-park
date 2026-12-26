@@ -5,6 +5,7 @@ import OwnerDashboard from './components/OwnerDashboard';
 import ParkerDashboard from './components/ParkerDashboard';
 import AdminDashboard from './components/AdminDashboard'; // We will create this next
 import Navbar from './components/Navbar';
+import Sidebar from './components/Sidebar';
 import ProfilePage from './components/ProfilePage';
 import HistoryPage from './components/HistoryPage';
 import SupportPage from './components/SupportPage';
@@ -23,6 +24,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem('smartpark-theme') === 'dark';
   });
+  const [sidebarExpanded, setSidebarExpanded] = useState(true);
 
   // Apply dark mode to the HTML root element and persist
   useEffect(() => {
@@ -63,34 +65,57 @@ export default function App() {
   // Determine active view to render
   const renderPage = () => {
     if (!currentUser) {
-      return <LandingPage onGetStarted={handleLandingGetStarted} />;
+      return <LandingPage onLoginSuccess={handleLoginSuccess} />;
+    }
+
+    if (currentPage === 'profile') {
+      return (
+        <ProfilePage
+          currentUser={currentUser}
+          onUserUpdate={async (updated) => {
+            setCurrentUser(updated);
+            localStorage.setItem('smartpark-user', JSON.stringify(updated));
+            try {
+              const { api } = await import('./api');
+              await api.updateUser(updated._id, {
+                name: updated.name,
+                phone: updated.phone,
+                wallet: updated.wallet,
+                vehicles: updated.vehicles
+              });
+            } catch (err) {
+              console.error("Failed to sync profile coordinates to database:", err.message);
+            }
+          }}
+        />
+      );
     }
 
     if (currentUser.role === 'admin') {
-      return <AdminDashboard currentUser={currentUser} />;
+      return <AdminDashboard currentUser={currentUser} activeSection={currentPage} />;
     }
 
     if (currentUser.role === 'owner') {
-      return <OwnerDashboard currentUser={currentUser} />;
+      const initialTab =
+        currentPage === 'owner-pricing'
+          ? 'pricing'
+          : currentPage === 'owner-scanner'
+          ? 'scanner'
+          : 'spaces';
+      return (
+        <OwnerDashboard
+          currentUser={currentUser}
+          initialTab={initialTab}
+          onTabChange={(tab) => {
+            if (tab === 'pricing') setCurrentPage('owner-pricing');
+            else if (tab === 'scanner') setCurrentPage('owner-scanner');
+            else setCurrentPage('owner-dashboard');
+          }}
+        />
+      );
     }
 
     switch (currentPage) {
-      case 'profile':
-        return <ProfilePage currentUser={currentUser} onUserUpdate={async (updated) => {
-          setCurrentUser(updated);
-          localStorage.setItem('smartpark-user', JSON.stringify(updated));
-          try {
-            const { api } = await import('./api');
-            await api.updateUser(updated._id, {
-              name: updated.name,
-              phone: updated.phone,
-              wallet: updated.wallet,
-              vehicles: updated.vehicles
-            });
-          } catch (err) {
-            console.error("Failed to sync profile coordinates to database:", err.message);
-          }
-        }} />;
       case 'history':
         return (
           <HistoryPage
@@ -111,28 +136,56 @@ export default function App() {
     }
   };
 
-  return (
-    <div className="dashboard-layout">
-      <Navbar
-        currentUser={currentUser}
-        currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        onLogout={handleLogout}
-        darkMode={darkMode}
-        toggleDark={toggleDark}
-        onLoginTrigger={() => {
-          setAuthMode('login');
-          setAuthModalOpen(true);
-        }}
-        onSignupTrigger={() => {
-          setAuthMode('signup');
-          setAuthModalOpen(true);
-        }}
-      />
+  const getPageTitle = () => {
+    if (!currentUser) return 'PARKEASEAI';
+    if (currentPage === 'profile') return 'Profile & Wallet';
+    if (currentUser.role === 'admin') {
+      if (currentPage === 'admin-complaints') return 'Customer Complaints';
+      if (currentPage === 'admin-ai') return 'AI Insights Engine';
+      return 'Admin Console';
+    }
+    if (currentUser.role === 'owner') {
+      if (currentPage === 'owner-pricing') return 'Pricing Grid';
+      if (currentPage === 'owner-scanner') return 'QR Scanner Simulator';
+      return 'Owner Workspace — Garages & Spots';
+    }
+    if (currentPage === 'history') return 'My Bookings';
+    if (currentPage === 'support') return 'Chat Support';
+    return 'Find Parking';
+  };
 
-      <main className={currentUser ? "main-wrapper" : ""}>
-        {renderPage()}
-      </main>
+  return (
+    <div className={currentUser ? "sp-shell" : "dashboard-layout"}>
+      {currentUser ? (
+        <>
+          <Sidebar
+            currentUser={currentUser}
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            isExpanded={sidebarExpanded}
+            setIsExpanded={setSidebarExpanded}
+            onLogout={handleLogout}
+          />
+          <div className={`sp-main-column ${sidebarExpanded ? 'sidebar-expanded' : 'sidebar-collapsed'}`}>
+            <Navbar
+              currentUser={currentUser}
+              currentPage={currentPage}
+              setCurrentPage={setCurrentPage}
+              onLogout={handleLogout}
+              darkMode={darkMode}
+              toggleDark={toggleDark}
+              isSidebarExpanded={sidebarExpanded}
+              toggleSidebar={() => setSidebarExpanded((prev) => !prev)}
+              pageTitle={getPageTitle()}
+            />
+            <main className="sp-content">
+              {renderPage()}
+            </main>
+          </div>
+        </>
+      ) : (
+        <main style={{ width: '100%', minHeight: '100vh' }}>{renderPage()}</main>
+      )}
 
       {/* Interactive Auth Overlay Modal */}
       {authModalOpen && (

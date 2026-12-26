@@ -4,8 +4,17 @@ import ParkingCard from './ParkingCard';
 import { api } from '../api';
 import { Landmark, Calendar, Clock, BarChart3, AlertCircle, RefreshCw, Star, QrCode, ShieldCheck, Check, Settings2, ShieldAlert } from 'lucide-react';
 
-export default function OwnerDashboard({ currentUser }) {
-  const [activeTab, setActiveTab] = useState('spaces'); // 'spaces' | 'pricing' | 'scanner'
+export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onTabChange }) {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'spaces' | 'pricing' | 'scanner'
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    if (onTabChange) onTabChange(tab);
+  };
   const [parkings, setParkings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editData, setEditData] = useState(null);
@@ -190,48 +199,37 @@ export default function OwnerDashboard({ currentUser }) {
       </div>
 
       {/* Tabs navigation menu */}
-      <div 
-        style={{ 
-          display: 'flex', 
-          gap: '0.5rem', 
-          borderBottom: '1px solid var(--border)', 
-          marginBottom: '1.5rem',
-          paddingBottom: '0.5rem'
-        }}
-      >
+      <div className="sp-tabs">
         <button 
-          className={`btn ${activeTab === 'spaces' ? 'btn-primary' : 'btn-outline'} btn-sm`}
-          onClick={() => setActiveTab('spaces')}
-          style={{ gap: '0.4rem' }}
+          className={`sp-tab ${activeTab === 'spaces' ? 'active' : ''}`}
+          onClick={() => switchTab('spaces')}
         >
-          <Landmark size={14} /> Garages & Spots
+          <Landmark size={15} /> Garages & Spots
         </button>
         <button 
-          className={`btn ${activeTab === 'pricing' ? 'btn-primary' : 'btn-outline'} btn-sm`}
-          onClick={() => setActiveTab('pricing')}
-          style={{ gap: '0.4rem' }}
+          className={`sp-tab ${activeTab === 'pricing' ? 'active' : ''}`}
+          onClick={() => switchTab('pricing')}
         >
-          <Settings2 size={14} /> Pricing Grid
+          <Settings2 size={15} /> Pricing Grid
         </button>
         <button 
-          className={`btn ${activeTab === 'scanner' ? 'btn-primary' : 'btn-outline'} btn-sm`}
+          className={`sp-tab ${activeTab === 'scanner' ? 'active' : ''}`}
           onClick={() => {
-            setActiveTab('scanner');
+            switchTab('scanner');
             setScanResult(null);
             setScanError('');
           }}
-          style={{ gap: '0.4rem' }}
         >
-          <QrCode size={14} /> QR Scanner Simulator
+          <QrCode size={15} /> QR Scanner Simulator
         </button>
       </div>
 
       {/* Spaces tab panel */}
       {activeTab === 'spaces' && (
-        <div className="dashboard-grid" style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.5rem' }}>
+        <div className="flex flex-col gap-6" style={{ width: '100%' }}>
           
           {/* Stats row */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem', width: '100%' }}>
+          <div className="stats-row" style={{ marginBottom: 0 }}>
             <div className="glass-card flex-between">
               <div>
                 <span className="text-muted text-xs font-mono uppercase tracking-wider">Total Slot Capacity</span>
@@ -275,7 +273,7 @@ export default function OwnerDashboard({ currentUser }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '350px 1fr', gap: '1.5rem', alignItems: 'start' }}>
+          <div className="owner-spaces-grid">
             {/* Left Col Form */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
               <ParkingForm 
@@ -396,7 +394,7 @@ export default function OwnerDashboard({ currentUser }) {
 
       {/* QR Scanner Simulator Tab */}
       {activeTab === 'scanner' && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1.5rem', alignItems: 'start' }}>
+        <div className="owner-scanner-grid">
           
           {/* Left Column: Input and Simulator Actions */}
           <div className="glass-card">

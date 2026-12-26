@@ -1,198 +1,311 @@
 import React, { useState } from 'react';
-import { ArrowRight, Search, CheckCircle, Shield, Award, Zap, HelpCircle, Users, MapPin, Phone } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 
-export default function LandingPage({ onGetStarted }) {
-  const [searchLocation, setSearchLocation] = useState('');
-  
-  const faqs = [
-    { q: "How do I book a parking spot?", a: "Enter your destination location on our search bar, select a preferred parking spot from the list or map, choose your duration, apply coupon, and pay securely using UPI, Card, or Wallet." },
-    { q: "Can I extend my booking duration?", a: "Yes, you can extend your booking directly from your Active Bookings panel before the slot expiry time. Additional hourly fees will apply." },
-    { q: "How does QR Entry and Exit work?", a: "Upon confirming a booking, a digital QR code is generated. Scan this QR code at the physical terminal gate of the parking lot to entry and exit seamlessly." },
-    { q: "Can I register multiple vehicles?", a: "Certainly! You can add cars, bikes, EVs, or trucks in your profile management center and select the active vehicle during checkout." }
-  ];
+export default function LandingPage({ onLoginSuccess }) {
+  const [isLoginView, setIsLoginView] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const [activeFaq, setActiveFaq] = useState(0);
+  // OTP mock for signup
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpVal, setOtpVal] = useState('');
+  const [otpVerified, setOtpVerified] = useState(false);
+
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    name: '',
+    phone: '',
+    role: 'parker'
+  });
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSendOtp = () => {
+    if (!form.phone) {
+      setError('Please enter your phone number first.');
+      return;
+    }
+    setOtpSent(true);
+    setError('');
+    alert('Verification code sent to +91 ' + form.phone + ' (Code is 1234)');
+  };
+
+  const handleVerifyOtp = () => {
+    if (otpVal === '1234') {
+      setOtpVerified(true);
+      setOtpSent(false);
+      setError('');
+    } else {
+      setError('Invalid OTP code. Enter 1234 to verify.');
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!form.email || !form.password || (!isLoginView && (!form.name || !form.phone))) {
+      setError('Please fill in all required fields.');
+      return;
+    }
+
+    if (!isLoginView && !otpVerified) {
+      setError('Please verify your phone number with OTP (Code: 1234).');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { api } = await import('../api');
+      let res;
+      if (isLoginView) {
+        res = await api.login({
+          email: form.email,
+          username: form.email,
+          password: form.password,
+          role: form.role
+        });
+      } else {
+        res = await api.signup(form);
+      }
+      if (onLoginSuccess) onLoginSuccess(res.data);
+    } catch (err) {
+      setError(err.message || 'Authentication failed. Please check your credentials.');
+    }
+    setLoading(false);
+  };
+
+  const handleGoogleLogin = () => {
+    setLoading(true);
+    setTimeout(() => {
+      const mockName =
+        form.role === 'admin'
+          ? 'Admin User'
+          : form.role === 'owner'
+          ? 'Shivam Owner'
+          : 'Parker User';
+      const mockEmail = form.role + '@smartpark.com';
+      if (onLoginSuccess) {
+        onLoginSuccess({
+          _id: 'google-oauth-id-' + Math.floor(Math.random() * 1000),
+          name: mockName,
+          email: mockEmail,
+          role: form.role,
+          phone: '9999999999',
+          wallet: 450
+        });
+      }
+      setLoading(false);
+    }, 500);
+  };
 
   return (
-    <div className="landing-page-root" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
-      {/* Hero Section */}
-      <section className="hero-section-container" style={{ padding: '6rem 2rem 4rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: '-10%', right: '-10%', width: '400px', height: '400px', borderRadius: '50%', background: 'var(--primary-light)', filter: 'blur(80px)', opacity: '0.5', pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', bottom: '-10%', left: '-10%', width: '400px', height: '400px', borderRadius: '50%', background: 'var(--secondary-light)', filter: 'blur(80px)', opacity: '0.5', pointerEvents: 'none' }} />
-        
-        <span className="badge badge-success mb-4" style={{ animation: 'fadeIn 1s' }}>
-          ✨ Smart Parking Redefined
-        </span>
-        
-        <h1 style={{ fontSize: '3rem', maxWidth: '800px', lineHeight: '1.2', marginBottom: '1.5rem', fontWeight: '800' }}>
-          Find, Reserve, & Park Instantly <br/>
-          <span style={{ color: 'var(--primary)' }}>Real-Time Spaces Anywhere</span>
-        </h1>
-        
-        <p style={{ fontSize: '1.1rem', color: 'var(--text-muted)', maxWidth: '600px', marginBottom: '2.5rem', fontWeight: '300' }}>
-           peeking back the crust of cities to trace every free slot. Book secure spots with digital payment and contactless QR access.
-        </p>
+    <div
+      className="pe-bg-page"
+      style={{
+        backgroundImage: `url(${process.env.PUBLIC_URL || ''}/parkease-bg.jpg)`
+      }}
+    >
+      <div className="pe-bg-overlay" />
 
-        {/* Hero Search Box Mocks */}
-        <div className="glass-card" style={{ maxWidth: '650px', width: '100%', padding: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.8rem', alignItems: 'center', marginBottom: '3rem', borderRadius: '100px' }}>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.6rem', paddingLeft: '1rem', minWidth: '220px' }}>
-            <Search size={18} className="text-muted" />
-            <input 
-              type="text" 
-              placeholder="Where are you heading?" 
-              value={searchLocation}
-              onChange={e => setSearchLocation(e.target.value)}
-              style={{ border: 'none', background: 'transparent', padding: '0.4rem', fontSize: '0.95rem' }}
-            />
-          </div>
-          <button 
-            className="btn btn-primary" 
-            style={{ borderRadius: '100px', padding: '0.8rem 2rem' }}
-            onClick={() => onGetStarted(searchLocation)}
-          >
-            Find Slots <ArrowRight size={16} />
-          </button>
-        </div>
-
-        {/* Live counter bar */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '2rem', marginTop: '1rem' }}>
-          <div className="flex-between gap-2">
-            <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'var(--primary)', animation: 'pulseGlow 2s infinite' }} />
-            <span style={{ fontSize: '0.9rem', fontWeight: '600' }}>14,290 Spots Available Right Now</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Grid */}
-      <section style={{ padding: '4rem 2rem', maxWidth: '1200px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <h2 style={{ fontSize: '2.2rem', fontWeight: '800' }}>Explore Smart Features</h2>
-          <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>Evolving parking from search anxiety to structured logistics.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem' }}>
-          <div className="glass-card" style={{ padding: '2rem' }}>
-            <div style={{ width: '50px', height: '50px', borderRadius: '14px', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifySelf: 'start', justifyContent: 'center', marginBottom: '1.5rem' }}>
-              <Zap size={22} />
+      {/* Centered Modal Login / Register Card */}
+      <div className="pe-modal-card">
+        <div className="pe-auth-card">
+          {/* Brand Wordmark */}
+          <div className="pe-auth-brand" style={{ textAlign: 'center' }}>
+            <div className="pe-auth-logo">
+              <span style={{ color: '#1e3a5f' }}>PARK</span>
+              <span style={{ color: '#f97316' }}>EASEAI</span>
             </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.6rem' }}>Real-Time Slot Meters</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.6' }}>
-              Track slot vacancies in real time. Avoid circling blocks: our live pins tell you if spots are empty, limited, or full.
+            <p className="pe-auth-tagline">Smarter Parking. Smarter Cities.</p>
+          </div>
+
+          <div className="pe-auth-heading" style={{ textAlign: 'center' }}>
+            <h1>{isLoginView ? 'Sign In' : 'Create Account'}</h1>
+            <p>
+              {isLoginView
+                ? 'Access your PARKEASEAI account'
+                : 'Register your Parker, Owner, or Admin profile'}
             </p>
           </div>
 
-          <div className="glass-card" style={{ padding: '2rem' }}>
-            <div style={{ width: '50px', height: '50px', borderRadius: '14px', background: 'var(--secondary-light)', color: 'var(--secondary)', display: 'flex', alignItems: 'center', justifySelf: 'start', justifyContent: 'center', marginBottom: '1.5rem' }}>
-              <Shield size={22} />
+          {error && (
+            <div className="pe-auth-error">
+              {error}
             </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.6rem' }}>Secure QR Verification</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.6' }}>
-              Automatic QR code generation for entry and exit checks. Encrypted payment protocols ensure your security parameters.
-            </p>
-          </div>
+          )}
 
-          <div className="glass-card" style={{ padding: '2rem' }}>
-            <div style={{ width: '50px', height: '50px', borderRadius: '14px', background: 'var(--accent-light)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifySelf: 'start', justifyContent: 'center', marginBottom: '1.5rem' }}>
-              <Award size={22} />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.6rem' }}>Premium Valet & Charging</h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.6' }}>
-              Filter spots for electric vehicle charging stations, handicap amenities, covered shelters, and verified valet services.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats Counter Section */}
-      <section style={{ background: 'var(--surface-solid)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', padding: '4rem 2rem' }}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '2rem', maxWidth: '1200px', margin: '0 auto', textAlign: 'center' }}>
-          <div>
-            <h4 style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--primary)' }}>99.8%</h4>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500', textTransform: 'uppercase', tracking: '0.05em' }}>Booking Success Rate</p>
-          </div>
-          <div>
-            <h4 style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--secondary)' }}>250k+</h4>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500', textTransform: 'uppercase', tracking: '0.05em' }}>Happy Commuters</p>
-          </div>
-          <div>
-            <h4 style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--accent)' }}>40+</h4>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500', textTransform: 'uppercase', tracking: '0.05em' }}>Urban Smart Cities</p>
-          </div>
-          <div>
-            <h4 style={{ fontSize: '2.5rem', fontWeight: '800', color: 'var(--text)' }}>₹1.2M+</h4>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500', textTransform: 'uppercase', tracking: '0.05em' }}>Wallet Topups Transacted</p>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Accordion */}
-      <section style={{ padding: '4rem 2rem', maxWidth: '800px', margin: '0 auto' }}>
-        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <h2 style={{ fontSize: '2.2rem', fontWeight: '800' }}>Common Inquiries</h2>
-          <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem' }}>Any questions regarding spots validation? We have got you covered.</p>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {faqs.map((faq, index) => {
-            const isOpen = activeFaq === index;
-            return (
-              <div 
-                key={index} 
-                className="glass-card" 
-                style={{ padding: '1.2rem', cursor: 'pointer', borderColor: isOpen ? 'var(--primary)' : 'var(--border)' }}
-                onClick={() => setActiveFaq(isOpen ? -1 : index)}
+          {/* Role Selector Tabs */}
+          <div className="pe-role-tabs">
+            {['parker', 'owner', 'admin'].map((role) => (
+              <button
+                key={role}
+                type="button"
+                className={`pe-role-tab ${form.role === role ? 'active' : ''}`}
+                onClick={() => setForm({ ...form, role })}
               >
-                <div className="flex-between">
-                  <h4 style={{ fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <HelpCircle size={16} className="text-muted" /> {faq.q}
-                  </h4>
-                  <span>{isOpen ? '−' : '+'}</span>
-                </div>
-                {isOpen && (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '0.8rem', lineHeight: '1.6', borderTop: '1px solid var(--border)', paddingTop: '0.8rem' }}>
-                    {faq.a}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                {role}
+              </button>
+            ))}
+          </div>
 
-      {/* Landing Footer */}
-      <footer style={{ background: 'var(--surface-solid)', borderTop: '1px solid var(--border)', padding: '3rem 2rem' }}>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'between', gap: '2rem' }}>
-          <div style={{ flex: 1, minWidth: '240px' }}>
-            <div style={{ fontWeight: '800', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-              <svg style={{ width: '24px', height: '24px', fill: 'var(--primary)' }} viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h4c1.66 0 3 1.34 3 3s-1.34 3-3 3h-2v2zm0-4h2c.55 0 1-.45 1-1s-.45-1-1-1h-2v2z"/>
-              </svg>
-              SmartPark
+          <form onSubmit={handleSubmit} className="pe-auth-form">
+            {!isLoginView && (
+              <>
+                <div className="pe-field">
+                  <label>Full Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="Enter your full name"
+                    value={form.name}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="pe-field">
+                  <label>Mobile Number</label>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input
+                      type="tel"
+                      name="phone"
+                      placeholder="Enter your mobile number"
+                      value={form.phone}
+                      onChange={handleChange}
+                      style={{ flex: 1 }}
+                    />
+                    {!otpVerified && (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        onClick={handleSendOtp}
+                        style={{ borderRadius: '8px', padding: '0 0.9rem' }}
+                      >
+                        Verify
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {otpSent && (
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input
+                      type="text"
+                      placeholder="Enter OTP (1234)"
+                      value={otpVal}
+                      onChange={(e) => setOtpVal(e.target.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      className="pe-submit-btn"
+                      style={{ width: 'auto', padding: '0 1rem' }}
+                      onClick={handleVerifyOtp}
+                    >
+                      OK
+                    </button>
+                  </div>
+                )}
+
+                {otpVerified && (
+                  <div style={{ color: '#10b981', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 600 }}>
+                    <ShieldCheck size={14} /> Mobile number verified
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="pe-field">
+              <label>Email address or Username</label>
+              <input
+                type="text"
+                name="email"
+                placeholder="Enter your email or username"
+                value={form.email}
+                onChange={handleChange}
+                autoComplete="username"
+              />
             </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', maxW: '300px', lineHeight: '1.5' }}>
-              An intelligent, contactless parking reservation platform designed to optimize urban mobility and garage administration.
-            </p>
+
+            <div className="pe-field">
+              <label>Password</label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  placeholder="Enter your password"
+                  value={form.password}
+                  onChange={handleChange}
+                  autoComplete={isLoginView ? 'current-password' : 'new-password'}
+                  style={{ paddingRight: '2.5rem' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    display: 'flex'
+                  }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className={`pe-submit-btn ${form.email && form.password ? 'ready' : ''}`}
+              disabled={loading}
+            >
+              {loading
+                ? 'Signing In...'
+                : isLoginView
+                ? 'Continue'
+                : 'Create Account'}
+            </button>
+          </form>
+
+          <div className="pe-auth-divider">
+            <span />
+            <small>or</small>
+            <span />
           </div>
-          
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8rem' }}>
-              <span style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: '0.7rem', color: 'var(--text-light)', marginBottom: '0.4rem' }}>Resources</span>
-              <span className="cursor-pointer hover:text-[#10b981]">Coverage Maps</span>
-              <span className="cursor-pointer hover:text-[#10b981]">Mobile App</span>
-              <span className="cursor-pointer hover:text-[#10b981]">Commercial Plans</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8rem' }}>
-              <span style={{ fontWeight: '700', textTransform: 'uppercase', fontSize: '0.7rem', color: 'var(--text-light)', marginBottom: '0.4rem' }}>Support</span>
-              <span className="cursor-pointer hover:text-[#10b981]">Help Desk</span>
-              <span className="cursor-pointer hover:text-[#10b981]">API License</span>
-              <span className="cursor-pointer hover:text-[#10b981]">Safety Coordinates</span>
-            </div>
+
+          <button
+            type="button"
+            className="btn btn-outline w-full"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            style={{ borderRadius: '8px', height: '42px', fontSize: '0.85rem' }}
+          >
+            <span>🌐</span> Continue with Google
+          </button>
+
+          <div className="pe-auth-switch">
+            {isLoginView ? 'New to PARKEASEAI?' : 'Already have an account?'}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setIsLoginView((prev) => !prev);
+                setError('');
+              }}
+            >
+              {isLoginView ? 'Create Account' : 'Sign In'}
+            </button>
           </div>
         </div>
-        <div style={{ borderTop: '1px solid var(--border)', marginTop: '2rem', paddingTop: '1.5rem', textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-light)' }}>
-          © {new Date().getFullYear()} SmartPark Systems Inc. All rights reserved.
-        </div>
-      </footer>
+      </div>
     </div>
   );
 }

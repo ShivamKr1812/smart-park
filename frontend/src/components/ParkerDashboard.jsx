@@ -157,29 +157,29 @@ export default function ParkerDashboard({ currentUser, preFilledSearch, clearPre
   return (
     <div style={{ width: '100%' }}>
       {/* Top Banner Greetings & Balance */}
-      <div className="flex-between pb-4 mb-6" style={{ borderBottom: '1px solid var(--border)' }}>
+      <div className="flex-between pb-4 mb-4" style={{ borderBottom: '1px solid var(--border)' }}>
         <div>
-          <h2 style={{ fontSize: '1.7rem', fontWeight: '800' }}>
-            Good Morning, {currentUser?.name?.split(' ')[0] || 'Shivam'} 👋
+          <h2 style={{ fontSize: '1.45rem', fontWeight: '800', color: 'var(--text)' }}>
+            Welcome, {currentUser?.name?.split(' ')[0] || 'Parker'}
           </h2>
-          <p className="text-muted text-sm">Find secure slot coordinates or track active vehicle passes.</p>
+          <p className="text-muted text-xs" style={{ marginTop: '0.15rem' }}>Find secure parking bays, compare live rates, and manage passes.</p>
         </div>
 
         {/* Quick Balance indicator */}
-        <div className="glass-card flex-between gap-4" style={{ padding: '0.6rem 1.2rem', borderRadius: 'var(--radius-md)' }}>
+        <div className="glass-card flex-between" style={{ padding: '0.5rem 1rem', borderRadius: '10px', gap: '0.9rem' }}>
           <div style={{ textAlign: 'left' }}>
-            <span className="text-muted" style={{ fontSize: '0.65rem', textTransform: 'uppercase' }}>Wallet Balance</span>
-            <div style={{ fontSize: '1.05rem', fontWeight: '800', color: 'var(--primary)' }}>₹{currentUser?.wallet || 450}</div>
+            <span className="text-muted" style={{ fontSize: '0.62rem', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block' }}>Wallet Balance</span>
+            <div style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--primary)' }}>₹{currentUser?.wallet || 450}</div>
           </div>
-          <div style={{ width: '3px', height: '24px', background: 'var(--border)' }} />
-          <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--secondary)', cursor: 'pointer' }} onClick={() => alert("Simulated: Wallet reload drawer opened. Navigate to Profile page to add cash.")}>
+          <div style={{ width: '1px', height: '24px', background: 'var(--border)' }} />
+          <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--secondary)', cursor: 'pointer', whiteSpace: 'nowrap' }} onClick={() => alert("Simulated: Wallet reload drawer opened. Navigate to Profile page to add cash.")}>
             + Top Up
           </span>
         </div>
       </div>
 
       {/* Hero Interactive Search Toolbar */}
-      <div className="glass-card mb-8" style={{ padding: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
+      <div className="glass-card mb-4" style={{ padding: '0.85rem 1rem', display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
         {/* Search bar container */}
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '0.6rem', border: '1px solid var(--border)', padding: '0.6rem 1rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-solid)', minWidth: '240px' }}>
           <Search size={18} className="text-muted" />
@@ -218,7 +218,7 @@ export default function ParkerDashboard({ currentUser, preFilledSearch, clearPre
         </div>
 
         {/* Tabs for Map / List splits */}
-        <div className="flex bg-neutral-100 dark:bg-neutral-800 p-1 rounded-full border border-white/10" style={{ display: 'flex', gap: '0.2rem' }}>
+        <div style={{ display: 'flex', gap: '0.35rem', padding: '0.25rem', borderRadius: '999px', border: '1px solid var(--border)', background: 'var(--surface-2)' }}>
           <button 
             className={`btn btn-sm ${activeTab === 'list' ? 'btn-primary' : 'btn-outline'}`}
             onClick={() => setActiveTab('list')}
@@ -241,7 +241,7 @@ export default function ParkerDashboard({ currentUser, preFilledSearch, clearPre
         
         {/* Left side: Parking Cards listing */}
         {(activeTab === 'list' || activeTab === 'both') && (
-          <div className="col-8 flex flex-col gap-6" style={{ gridColumn: activeTab === 'list' ? 'span 12' : 'span 7' }}>
+          <div className={`${activeTab === 'list' ? 'col-12' : 'col-7'} flex flex-col gap-6`}>
             {/* Horizontal Sub-Filter Bar */}
             <FilterBar filters={filters} setFilters={setFilters} />
 
@@ -252,11 +252,11 @@ export default function ParkerDashboard({ currentUser, preFilledSearch, clearPre
                   <div className="skeleton" style={{ height: '140px', width: '100%' }} />
                 </div>
               ) : filteredData.length === 0 ? (
-                <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 1rem' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '1rem' }}>🔍</div>
-                  <h3>No coordinate slots match filters</h3>
-                  <p className="text-muted text-xs">Try adjusting your range parameters or clear search input.</p>
-                  <button className="btn btn-secondary btn-sm mt-4" onClick={() => { setSearchQuery(''); setFilters({ vehicleType: 'All', maxPrice: '', availableOnly: false, covered: false, cctv: false, ev: false, valet: false, accessible: false }); }}>
+                <div className="glass-card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+                  <div style={{ fontSize: '2rem', marginBottom: '0.65rem' }}>🔍</div>
+                  <h3 style={{ fontSize: '1.05rem' }}>No parking slots found</h3>
+                  <p className="text-muted text-xs" style={{ marginTop: '0.25rem' }}>Try adjusting your filters or clearing your search query.</p>
+                  <button className="btn btn-primary btn-sm mt-4" style={{ borderRadius: '8px' }} onClick={() => { setSearchQuery(''); setFilters({ vehicleType: 'All', maxPrice: '', availableOnly: false, covered: false, cctv: false, ev: false, valet: false, accessible: false }); }}>
                     Clear Filters
                   </button>
                 </div>
@@ -296,7 +296,7 @@ export default function ParkerDashboard({ currentUser, preFilledSearch, clearPre
 
         {/* Right side: Simulated interactive vector map (SVG) */}
         {(activeTab === 'map' || activeTab === 'both') && (
-          <div className="col-4" style={{ gridColumn: activeTab === 'map' ? 'span 12' : 'span 5' }}>
+          <div className={activeTab === 'map' ? 'col-12' : 'col-5'}>
             <div className="glass-card" style={{ height: '100%', minHeight: '520px', display: 'flex', flexDirection: 'column' }}>
               
               {/* Map actions bar */}

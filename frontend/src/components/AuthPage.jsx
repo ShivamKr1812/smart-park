@@ -136,7 +136,7 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
 
       <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
         <span className="badge badge-success mb-2" style={{ gap: '0.2rem' }}>
-          <Sparkles size={11} /> SmartPark Secure Gateway
+          <Sparkles size={11} /> PARKEASEAI Secure Gateway
         </span>
         <h2 style={{ fontSize: '1.5rem', fontWeight: '800' }}>
           {isLoginView ? 'Welcome Back' : 'Create Profile'}
@@ -336,7 +336,7 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
       {/* View Switch Link */}
       <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.8rem' }}>
         <span className="text-muted">
-          {isLoginView ? 'New to SmartPark?' : 'Already have a profile?'}
+          {isLoginView ? 'New to PARKEASEAI?' : 'Already have a profile?'}
         </span>{' '}
         <button
           onClick={() => setIsLoginView(!isLoginView)}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Activity, ShieldAlert, Cpu, ArrowUpRight, CheckCircle2, User, RefreshCw, BarChart } from 'lucide-react';
 import { api } from '../api';
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ activeSection = 'admin' }) {
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({
     usersCount: 0,
@@ -76,7 +76,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Stats Cards Row */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+      <div className="stats-row">
         <div className="glass-card flex-between">
           <div>
             <span className="text-muted text-xs font-mono uppercase tracking-wider">Registered Users</span>
@@ -121,35 +121,36 @@ export default function AdminDashboard() {
       {/* Main dashboard splits */}
       <div className="dashboard-grid">
         {/* Left Column: Complaints & Support queues */}
-        <div className="col-8 flex flex-col gap-6">
+        {(activeSection === 'admin' || activeSection === 'admin-complaints') && (
+        <div className={`${activeSection === 'admin-complaints' ? 'col-12' : 'col-8'} flex flex-col gap-6`}>
           <div className="glass-card">
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <h3 style={{ fontSize: '1.15rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <ShieldAlert size={18} className="text-muted" /> Active Customer Complaints
             </h3>
             
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+              <table className="sp-table">
                 <thead>
-                  <tr style={{ borderBottom: '1.5px solid var(--border)', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '0.8rem' }}>User</th>
-                    <th style={{ padding: '0.8rem' }}>Issue Description</th>
-                    <th style={{ padding: '0.8rem' }}>Date</th>
-                    <th style={{ padding: '0.8rem' }}>Status</th>
-                    <th style={{ padding: '0.8rem', textAlign: 'right' }}>Actions</th>
+                  <tr>
+                    <th>User</th>
+                    <th>Issue Description</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {complaints.map(c => (
-                    <tr key={c.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td style={{ padding: '0.8rem', fontWeight: '600' }}>{c.user}</td>
-                      <td style={{ padding: '0.8rem', color: 'var(--text-muted)' }}>{c.issue}</td>
-                      <td style={{ padding: '0.8rem' }}>{c.date}</td>
-                      <td style={{ padding: '0.8rem' }}>
+                    <tr key={c.id}>
+                      <td style={{ fontWeight: '600' }}>{c.user}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>{c.issue}</td>
+                      <td>{c.date}</td>
+                      <td>
                         <span className={`badge ${c.status === 'Resolved' ? 'badge-success' : 'badge-warning'}`}>
                           {c.status}
                         </span>
                       </td>
-                      <td style={{ padding: '0.8rem', textAlign: 'right' }}>
+                      <td style={{ textAlign: 'right' }}>
                         {c.status === 'Open' ? (
                           <button className="btn btn-primary btn-sm" onClick={() => handleResolveComplaint(c.id)}>
                             Resolve
@@ -167,10 +168,12 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+        )}
 
         {/* Right Column: AI Analytical Insights */}
-        <div className="col-4">
-          <div className="glass-card" style={{ height: '100%', display: 'flex', flexDirection: 'column', justify: 'between' }}>
+        {(activeSection === 'admin' || activeSection === 'admin-ai') && (
+        <div className={activeSection === 'admin-ai' ? 'col-12' : 'col-4'}>
+          <div className="glass-card" style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
             <div>
               <h3 style={{ fontSize: '1.2rem', marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Cpu size={18} className="text-muted" /> AI Insights Engine
@@ -216,6 +219,7 @@ export default function AdminDashboard() {
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
