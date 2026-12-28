@@ -7,10 +7,12 @@ export default function LandingPage({ onLoginSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // OTP mock for signup
+  // Mobile OTP verification state
   const [otpSent, setOtpSent] = useState(false);
   const [otpVal, setOtpVal] = useState('');
   const [otpVerified, setOtpVerified] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpInfo, setOtpInfo] = useState('');
 
   const [form, setForm] = useState({
     email: '',
@@ -21,27 +23,57 @@ export default function LandingPage({ onLoginSuccess }) {
   });
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm({ ...form, [name]: value });
+    if (name === 'phone') {
+      setOtpVerified(false);
+      setOtpSent(false);
+      setOtpVal('');
+      setOtpInfo('');
+    }
   };
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
     if (!form.phone) {
-      setError('Please enter your phone number first.');
+      setError('Please enter your 10-digit mobile number first.');
       return;
     }
-    setOtpSent(true);
     setError('');
-    alert('Verification code sent to +91 ' + form.phone + ' (Code is 1234)');
+    setOtpInfo('');
+    setOtpLoading(true);
+    try {
+      const { api } = await import('../api');
+      const res = await api.sendOtp(form.phone);
+      setOtpSent(true);
+      setOtpVerified(false);
+      setOtpInfo(
+        res.data.devOtp
+          ? `OTP sent to +91 ${res.data.phone} (Dev OTP: ${res.data.devOtp})`
+          : `OTP sent to +91 ${res.data.phone}. Valid for 5 minutes.`
+      );
+    } catch (err) {
+      setError(err.message || 'Failed to send OTP.');
+    }
+    setOtpLoading(false);
   };
 
-  const handleVerifyOtp = () => {
-    if (otpVal === '1234') {
+  const handleVerifyOtp = async () => {
+    if (!otpVal.trim()) {
+      setError('Please enter the 6-digit OTP.');
+      return;
+    }
+    setError('');
+    setOtpLoading(true);
+    try {
+      const { api } = await import('../api');
+      await api.verifyOtp(form.phone, otpVal.trim());
       setOtpVerified(true);
       setOtpSent(false);
-      setError('');
-    } else {
-      setError('Invalid OTP code. Enter 1234 to verify.');
+      setOtpInfo('');
+    } catch (err) {
+      setError(err.message || 'Invalid OTP.');
     }
+    setOtpLoading(false);
   };
 
   const handleSubmit = async (e) => {
@@ -54,7 +86,7 @@ export default function LandingPage({ onLoginSuccess }) {
     }
 
     if (!isLoginView && !otpVerified) {
-      setError('Please verify your phone number with OTP (Code: 1234).');
+      setError('Please verify your mobile number via OTP first.');
       return;
     }
 
@@ -183,21 +215,29 @@ export default function LandingPage({ onLoginSuccess }) {
                         type="button"
                         className="btn btn-outline btn-sm"
                         onClick={handleSendOtp}
+                        disabled={otpLoading}
                         style={{ borderRadius: '8px', padding: '0 0.9rem' }}
                       >
-                        Verify
+                        {otpLoading ? 'Sending...' : otpSent ? 'Resend' : 'Send OTP'}
                       </button>
                     )}
                   </div>
                 </div>
 
+                {otpInfo && !otpVerified && (
+                  <div style={{ color: '#2563eb', fontSize: '0.75rem', fontWeight: 600 }}>
+                    {otpInfo}
+                  </div>
+                )}
+
                 {otpSent && (
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <input
                       type="text"
-                      placeholder="Enter OTP (1234)"
+                      maxLength={6}
+                      placeholder="Enter 6-digit OTP"
                       value={otpVal}
-                      onChange={(e) => setOtpVal(e.target.value)}
+                      onChange={(e) => setOtpVal(e.target.value.replace(/\D/g, ''))}
                       style={{ flex: 1 }}
                     />
                     <button
@@ -205,8 +245,9 @@ export default function LandingPage({ onLoginSuccess }) {
                       className="pe-submit-btn"
                       style={{ width: 'auto', padding: '0 1rem' }}
                       onClick={handleVerifyOtp}
+                      disabled={otpLoading}
                     >
-                      OK
+                      {otpLoading ? '...' : 'Verify'}
                     </button>
                   </div>
                 )}
@@ -299,6 +340,7 @@ export default function LandingPage({ onLoginSuccess }) {
               onClick={() => {
                 setIsLoginView((prev) => !prev);
                 setError('');
+                setOtpInfo('');
               }}
             >
               {isLoginView ? 'Create Account' : 'Sign In'}

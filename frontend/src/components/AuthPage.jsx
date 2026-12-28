@@ -8,10 +8,12 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
 
-  // OTP Mocks
+  // Mobile OTP verification state
   const [otpSent, setOtpSent] = useState(false);
   const [otpVal, setOtpVal] = useState('');
   const [otpVerified, setOtpVerified] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpInfo, setOtpInfo] = useState('');
 
   const [authForm, setAuthForm] = useState({
     email: '',
@@ -22,7 +24,14 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
   });
 
   const handleAuthChange = (e) => {
-    setAuthForm({ ...authForm, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setAuthForm({ ...authForm, [name]: value });
+    if (name === 'phone') {
+      setOtpVerified(false);
+      setOtpSent(false);
+      setOtpVal('');
+      setOtpInfo('');
+    }
   };
 
   const setRole = (role) => {
@@ -55,24 +64,47 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
 
   const strength = getPasswordStrength(authForm.password);
 
-  const handleSendOtp = () => {
+  const handleSendOtp = async () => {
     if (!authForm.phone) {
-      setError('Please provide phone coordinates before verifying OTP');
+      setError('Please enter your 10-digit mobile number first.');
       return;
     }
-    setOtpSent(true);
     setError('');
-    alert("🔐 Verification code sent to +91 " + authForm.phone + " (Code is 1234)");
+    setOtpInfo('');
+    setOtpLoading(true);
+    try {
+      const { api } = await import('../api');
+      const res = await api.sendOtp(authForm.phone);
+      setOtpSent(true);
+      setOtpVerified(false);
+      setOtpInfo(
+        res.data.devOtp
+          ? `OTP sent to +91 ${res.data.phone} (Dev OTP: ${res.data.devOtp})`
+          : `OTP sent to +91 ${res.data.phone}. Valid for 5 minutes.`
+      );
+    } catch (err) {
+      setError(err.message || 'Failed to send OTP');
+    }
+    setOtpLoading(false);
   };
 
-  const handleVerifyOtp = () => {
-    if (otpVal === '1234') {
+  const handleVerifyOtp = async () => {
+    if (!otpVal.trim()) {
+      setError('Please enter the 6-digit OTP.');
+      return;
+    }
+    setError('');
+    setOtpLoading(true);
+    try {
+      const { api } = await import('../api');
+      await api.verifyOtp(authForm.phone, otpVal.trim());
       setOtpVerified(true);
       setOtpSent(false);
-      setError('');
-    } else {
-      setError('Invalid OTP code. Enter 1234 to verify.');
+      setOtpInfo('');
+    } catch (err) {
+      setError(err.message || 'Invalid OTP');
     }
+    setOtpLoading(false);
   };
 
   const handleSubmit = async (e) => {
@@ -86,7 +118,7 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
     }
 
     if (!isLoginView && !otpVerified) {
-      setError('Please authenticate phone coordinates using OTP (Code: 1234)');
+      setError('Please verify your mobile number using OTP first.');
       return;
     }
 
@@ -215,25 +247,33 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
                   type="button" 
                   className="btn btn-outline btn-sm" 
                   onClick={handleSendOtp}
+                  disabled={otpLoading}
                   style={{ borderRadius: 'var(--radius-md)', padding: '0.75rem' }}
                 >
-                  Verify
+                  {otpLoading ? 'Sending...' : otpSent ? 'Resend' : 'Send OTP'}
                 </button>
               )}
             </div>
+
+            {otpInfo && !otpVerified && (
+              <div style={{ color: 'var(--primary)', fontSize: '0.72rem', fontWeight: '600' }}>
+                {otpInfo}
+              </div>
+            )}
 
             {/* OTP Verification sub-flow */}
             {otpSent && (
               <div className="glass-card" style={{ display: 'flex', gap: '0.5rem', padding: '0.8rem', background: 'var(--surface-2)', borderStyle: 'dashed' }}>
                 <input
                   type="text"
-                  placeholder="Enter Code (1234)"
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP"
                   value={otpVal}
-                  onChange={(e) => setOtpVal(e.target.value)}
+                  onChange={(e) => setOtpVal(e.target.value.replace(/\D/g, ''))}
                   style={{ flex: 1, padding: '0.5rem 0.8rem' }}
                 />
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleVerifyOtp}>
-                  Submit
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleVerifyOtp} disabled={otpLoading}>
+                  {otpLoading ? '...' : 'Verify'}
                 </button>
               </div>
             )}
@@ -339,7 +379,11 @@ export default function AuthPage({ initialMode = 'login', onLoginSuccess, onClos
           {isLoginView ? 'New to PARKEASEAI?' : 'Already have a profile?'}
         </span>{' '}
         <button
-          onClick={() => setIsLoginView(!isLoginView)}
+          onClick={() => {
+            setIsLoginView(!isLoginView);
+            setError('');
+            setOtpInfo('');
+          }}
           style={{ background: 'transparent', border: 'none', color: 'var(--primary)', fontWeight: '700', cursor: 'pointer' }}
         >
           {isLoginView ? 'Create Account' : 'Sign In'}

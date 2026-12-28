@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import './App.css';
 import AuthPage from './components/AuthPage';
 import OwnerDashboard from './components/OwnerDashboard';
@@ -10,8 +11,11 @@ import ProfilePage from './components/ProfilePage';
 import HistoryPage from './components/HistoryPage';
 import SupportPage from './components/SupportPage';
 import LandingPage from './components/LandingPage';
+import BookingPage from './components/BookingPage';
 
 export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('smartpark-user');
     return saved ? JSON.parse(saved) : null;
@@ -32,28 +36,89 @@ export default function App() {
     localStorage.setItem('smartpark-theme', darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  const handleLoginSuccess = (user) => {
-    setCurrentUser(user);
-    localStorage.setItem('smartpark-user', JSON.stringify(user));
+  // Verify/refresh authenticated session from HTTP-only cookie on load
+  useEffect(() => {
+    const saved = localStorage.getItem('smartpark-user');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed?._id && String(parsed._id).startsWith('google-oauth-id-')) return;
+      } catch (_) {}
+    }
+
+    let active = true;
+    (async () => {
+      try {
+        const { api } = await import('./api');
+        const res = await api.getProfile();
+        if (active && res.data) {
+          setCurrentUser(res.data);
+          localStorage.setItem('smartpark-user', JSON.stringify(res.data));
+        }
+      } catch (err) {
+        if (active) {
+          const msg = String(err?.message || '');
+          // Only log out on explicit auth failure (401/404), not transient network/offline backend errors
+          if (/authentication required|invalid or expired|not found|401|404/i.test(msg)) {
+            const { setAuthToken } = await import('./api');
+            setAuthToken('');
+            setCurrentUser(null);
+            localStorage.removeItem('smartpark-user');
+          }
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const handleLoginSuccess = async (user) => {
+    const { token, ...safeUser } = user || {};
+    if (token) {
+      const { setAuthToken } = await import('./api');
+      setAuthToken(token);
+    }
+    setCurrentUser(safeUser);
+    localStorage.setItem('smartpark-user', JSON.stringify(safeUser));
     setAuthModalOpen(false);
 
     // Redirect appropriately based on role
-    if (user.role === 'admin') {
+    if (safeUser.role === 'admin') {
       setCurrentPage('admin');
-    } else if (user.role === 'owner') {
+    } else if (safeUser.role === 'owner') {
       setCurrentPage('owner-dashboard');
     } else {
       setCurrentPage('dashboard');
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const { api } = await import('./api');
+      await api.logout();
+    } catch (err) {
+      console.error("Logout request failed:", err.message);
+    }
+    setCurrentUser(null);
+    localStorage.removeItem('smartpark-user');
+    setCurrentPage('dashboard');
+  };
+
+  const handleDeleteAccount = async () => {
+    const { api } = await import('./api');
+    await api.deleteAccount();
     setCurrentUser(null);
     localStorage.removeItem('smartpark-user');
     setCurrentPage('dashboard');
   };
 
   const toggleDark = () => setDarkMode(prev => !prev);
+
+  const handleSelectPage = (page) => {
+    setCurrentPage(page);
+    if (location.pathname !== '/') {
+      navigate('/');
+    }
+  };
 
   // Trigger login modal from landing page search
   const handleLandingGetStarted = (searchVal) => {
@@ -68,6 +133,14 @@ export default function App() {
       return <LandingPage onLoginSuccess={handleLoginSuccess} />;
     }
 
+    if (location.pathname.startsWith('/booking/')) {
+      return (
+        <Routes>
+          <Route path="/booking/:parkingSiteId" element={<BookingPage currentUser={currentUser} />} />
+        </Routes>
+      );
+    }
+
     if (currentPage === 'profile') {
       return (
         <ProfilePage
@@ -77,16 +150,21 @@ export default function App() {
             localStorage.setItem('smartpark-user', JSON.stringify(updated));
             try {
               const { api } = await import('./api');
-              await api.updateUser(updated._id, {
+              const res = await api.updateUser(updated._id, {
                 name: updated.name,
                 phone: updated.phone,
                 wallet: updated.wallet,
                 vehicles: updated.vehicles
               });
+              if (res.data) {
+                setCurrentUser(res.data);
+                localStorage.setItem('smartpark-user', JSON.stringify(res.data));
+              }
             } catch (err) {
               console.error("Failed to sync profile coordinates to database:", err.message);
             }
           }}
+          onDeleteAccount={handleDeleteAccount}
         />
       );
     }
@@ -138,6 +216,7 @@ export default function App() {
 
   const getPageTitle = () => {
     if (!currentUser) return 'PARKEASEAI';
+    if (location.pathname.startsWith('/booking/')) return 'Confirm Parking Booking';
     if (currentPage === 'profile') return 'Profile & Wallet';
     if (currentUser.role === 'admin') {
       if (currentPage === 'admin-complaints') return 'Customer Complaints';
@@ -161,7 +240,7 @@ export default function App() {
           <Sidebar
             currentUser={currentUser}
             currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
+            setCurrentPage={handleSelectPage}
             isExpanded={sidebarExpanded}
             setIsExpanded={setSidebarExpanded}
             onLogout={handleLogout}
@@ -170,7 +249,7 @@ export default function App() {
             <Navbar
               currentUser={currentUser}
               currentPage={currentPage}
-              setCurrentPage={setCurrentPage}
+              setCurrentPage={handleSelectPage}
               onLogout={handleLogout}
               darkMode={darkMode}
               toggleDark={toggleDark}
@@ -205,13 +284,13 @@ export default function App() {
         <div className="mobile-bottom-nav">
           <button
             className={`mobile-nav-btn${currentPage === 'dashboard' ? ' active' : ''}`}
-            onClick={() => setCurrentPage('dashboard')}
+            onClick={() => handleSelectPage('dashboard')}
           >
             🏠 <span>Explore</span>
           </button>
           <button
             className={`mobile-nav-btn${currentPage === 'history' ? ' active' : ''}`}
-            onClick={() => setCurrentPage('history')}
+            onClick={() => handleSelectPage('history')}
           >
             📋 <span>Bookings</span>
           </button>
@@ -220,7 +299,7 @@ export default function App() {
           <button
             className="mobile-nav-fab"
             onClick={() => {
-              setCurrentPage('dashboard');
+              handleSelectPage('dashboard');
               const searchInputEl = document.querySelector('.search-input');
               if (searchInputEl) searchInputEl.focus();
             }}
@@ -230,13 +309,13 @@ export default function App() {
 
           <button
             className={`mobile-nav-btn${currentPage === 'profile' ? ' active' : ''}`}
-            onClick={() => setCurrentPage('profile')}
+            onClick={() => handleSelectPage('profile')}
           >
             👤 <span>Profile</span>
           </button>
           <button
             className={`mobile-nav-btn${currentPage === 'support' ? ' active' : ''}`}
-            onClick={() => setCurrentPage('support')}
+            onClick={() => handleSelectPage('support')}
           >
             💬 <span>Help</span>
           </button>

@@ -1,10 +1,21 @@
-import React, { useState } from 'react';
-import { User, ShieldCheck, Car, Wallet, Plus, CreditCard, Sparkles, RefreshCw, Trash2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { User, ShieldCheck, Car, Wallet, Plus, CreditCard, Sparkles, RefreshCw, Trash2, Edit2 } from 'lucide-react';
+import { api } from '../api';
 
-export default function ProfilePage({ currentUser, onUserUpdate }) {
+const EMPTY_VEHICLE_FORM = {
+  vehicleType: 'CAR',
+  brand: '',
+  model: '',
+  registrationNumber: '',
+  color: '',
+  fuelType: 'Petrol'
+};
+
+export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount }) {
   const [activeSubTab, setActiveSubTab] = useState('account'); // 'account', 'vehicles', 'wallet'
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   
   // Account Form state
   const [form, setForm] = useState({
@@ -22,14 +33,54 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
     { id: 3, type: "Refund Credit", amt: 120, date: "June 27", status: "Success" }
   ]);
 
-  // Vehicles list state
-  const [vehicles, setVehicles] = useState(
-    currentUser?.vehicles || [
-      { plate: "DL-3C-AM-1234", model: "Maruti Swift", color: "White", type: "Car" },
-      { plate: "UP-16-CZ-5678", model: "Yamaha R15", color: "Blue", type: "Bike" }
-    ]
+  // Registered Vehicles state (PostgreSQL backed via /api/vehicles)
+  const [vehicles, setVehicles] = useState([]);
+  const [vehiclesLoading, setVehiclesLoading] = useState(false);
+  const [vehicleSaving, setVehicleSaving] = useState(false);
+  const [vehicleError, setVehicleError] = useState('');
+  const [vehicleSuccess, setVehicleSuccess] = useState('');
+  const [editingVehicleId, setEditingVehicleId] = useState(null);
+  const [vehicleForm, setVehicleForm] = useState({ ...EMPTY_VEHICLE_FORM });
+  const [showVehicleForm, setShowVehicleForm] = useState(true);
+  const vehicleFormRef = useRef(null);
+  const brandInputRef = useRef(null);
+
+  const isMockGoogleUser = Boolean(
+    currentUser?._id && String(currentUser._id).startsWith('google-oauth-id-')
   );
-  const [newVehicle, setNewVehicle] = useState({ plate: '', model: '', color: '', type: 'Car' });
+
+  const fetchVehicles = async () => {
+    if (isMockGoogleUser) {
+      setVehicleError('Please sign in with email/password (not simulated Google login) to sync vehicles with PostgreSQL.');
+      return;
+    }
+    setVehiclesLoading(true);
+    setVehicleError('');
+    try {
+      const res = await api.getVehicles();
+      setVehicles(res.data.vehicles || []);
+    } catch (err) {
+      const msg = err.message || 'Failed to load registered vehicles.';
+      if (msg === 'Failed to fetch') {
+        setVehicleError('Cannot reach backend server (http://localhost:5000). Make sure the backend is running.');
+      } else {
+        setVehicleError(msg);
+      }
+    }
+    setVehiclesLoading(false);
+  };
+
+  useEffect(() => {
+    if (currentUser?._id && !isMockGoogleUser) {
+      fetchVehicles();
+    }
+  }, [currentUser?._id]);
+
+  useEffect(() => {
+    if (activeSubTab === 'vehicles' && currentUser?._id && !isMockGoogleUser) {
+      fetchVehicles();
+    }
+  }, [activeSubTab]);
 
   const initials = (form.name || form.email || 'U').slice(0, 2).toUpperCase();
   const roleLabel = currentUser?.role === 'owner' ? 'Park Owner' : 'Parker';
@@ -47,31 +98,99 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
     setTimeout(() => setSaved(false), 3000);
   };
 
-  const handleAddVehicle = (e) => {
-    e.preventDefault();
-    if (!newVehicle.plate || !newVehicle.model) {
-      alert("Please fill all required vehicle fields.");
-      return;
-    }
-    const updated = [...vehicles, newVehicle];
-    setVehicles(updated);
-    if (onUserUpdate) {
-      onUserUpdate({
-        ...currentUser,
-        vehicles: updated
-      });
-    }
-    setNewVehicle({ plate: '', model: '', color: '', type: 'Car' });
+  const resetVehicleForm = () => {
+    setEditingVehicleId(null);
+    setVehicleForm({ ...EMPTY_VEHICLE_FORM });
   };
 
-  const handleDeleteVehicle = (plate) => {
-    const updated = vehicles.filter(v => v.plate !== plate);
-    setVehicles(updated);
-    if (onUserUpdate) {
-      onUserUpdate({
-        ...currentUser,
-        vehicles: updated
-      });
+  const handleVehicleFieldChange = (field, value) => {
+    setVehicleForm((prev) => {
+      const updated = { ...prev, [field]: value };
+      if (field === 'vehicleType' && value === 'EV') {
+        updated.fuelType = 'Electric';
+      }
+      return updated;
+    });
+  };
+
+  const handleSubmitVehicle = async (e) => {
+    e.preventDefault();
+    setVehicleError('');
+    setVehicleSuccess('');
+
+    if (
+      !vehicleForm.brand.trim() ||
+      !vehicleForm.model.trim() ||
+      !vehicleForm.registrationNumber.trim() ||
+      !vehicleForm.color.trim()
+    ) {
+      setVehicleError('Please fill in brand, model, registration number, and color.');
+      return;
+    }
+
+    setVehicleSaving(true);
+    try {
+      if (editingVehicleId) {
+        const res = await api.updateVehicle(editingVehicleId, vehicleForm);
+        setVehicles((prev) => prev.map((v) => (v.id === editingVehicleId ? res.data.vehicle : v)));
+        setVehicleSuccess('Vehicle updated successfully.');
+      } else {
+        const res = await api.addVehicle(vehicleForm);
+        setVehicles((prev) => [...prev, res.data.vehicle]);
+        setVehicleSuccess('Vehicle registered successfully.');
+      }
+      resetVehicleForm();
+      setTimeout(() => setVehicleSuccess(''), 3000);
+    } catch (err) {
+      setVehicleError(err.message || 'Failed to save vehicle.');
+    }
+    setVehicleSaving(false);
+  };
+
+  const handleAddMoreClick = () => {
+    resetVehicleForm();
+    setVehicleError('');
+    setVehicleSuccess('');
+    setShowVehicleForm(true);
+    setTimeout(() => {
+      vehicleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      brandInputRef.current?.focus();
+    }, 50);
+  };
+
+  const handleEditVehicle = (vehicle) => {
+    setVehicleError('');
+    setVehicleSuccess('');
+    setEditingVehicleId(vehicle.id);
+    setShowVehicleForm(true);
+    setVehicleForm({
+      vehicleType: vehicle.vehicleType,
+      brand: vehicle.brand,
+      model: vehicle.model,
+      registrationNumber: vehicle.registrationNumber,
+      color: vehicle.color,
+      fuelType: vehicle.fuelType
+    });
+    setTimeout(() => {
+      vehicleFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      brandInputRef.current?.focus();
+    }, 50);
+  };
+
+  const handleDeleteVehicle = async (vehicle) => {
+    if (!window.confirm(`Remove ${vehicle.brand} ${vehicle.model} (${vehicle.registrationNumber})?`)) {
+      return;
+    }
+    setVehicleError('');
+    setVehicleSuccess('');
+    try {
+      await api.deleteVehicle(vehicle.id);
+      setVehicles((prev) => prev.filter((v) => v.id !== vehicle.id));
+      if (editingVehicleId === vehicle.id) resetVehicleForm();
+      setVehicleSuccess('Vehicle removed successfully.');
+      setTimeout(() => setVehicleSuccess(''), 3000);
+    } catch (err) {
+      setVehicleError(err.message || 'Failed to delete vehicle.');
     }
   };
 
@@ -198,65 +317,157 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
 
           {activeSubTab === 'vehicles' && (
             <div className="glass-card">
-              <h3 style={{ fontSize: '1.2rem', marginBottom: '1.5rem' }}>My Registered Fleet</h3>
-              
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
-                {vehicles.map(v => (
-                  <div key={v.plate} className="flex-between p-4" style={{ background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <div style={{ fontSize: '1.5rem' }}>{vehicleEmoji[v.type] || '🚘'}</div>
-                      <div>
-                        <strong style={{ fontSize: '0.9rem' }}>{v.model} ({v.color})</strong>
-                        <div style={{ fontSize: '0.75rem', fontFamily: 'mono', color: 'var(--text-muted)', marginTop: '0.1rem' }}>{v.plate}</div>
-                      </div>
-                    </div>
-                    <button 
-                      style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer' }}
-                      onClick={() => handleDeleteVehicle(v.plate)}
-                      title="Remove Vehicle"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                ))}
+              <div className="flex-between" style={{ marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ fontSize: '1.2rem' }}>My Registered Fleet ({vehicles.length})</h3>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={handleAddMoreClick}
+                    style={{ gap: '0.35rem' }}
+                  >
+                    <Plus size={14} /> Add More Vehicle
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={fetchVehicles}
+                    disabled={vehiclesLoading}
+                    style={{ gap: '0.35rem' }}
+                  >
+                    <RefreshCw size={13} /> Refresh
+                  </button>
+                </div>
               </div>
 
-              {/* Add vehicle form */}
-              <form onSubmit={handleAddVehicle} style={{ borderTop: '1px solid var(--border)', paddingTop: '1.5rem' }}>
-                <h4 style={{ fontSize: '1rem', marginBottom: '1rem' }}>Add New Vehicle</h4>
+              {vehicleError && (
+                <div style={{ background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--danger)', padding: '0.7rem 0.9rem', borderRadius: 'var(--radius-md)', fontSize: '0.8rem', marginBottom: '1rem' }}>
+                  {vehicleError}
+                </div>
+              )}
+
+              {vehicleSuccess && (
+                <div className="badge badge-success mb-4 w-full justify-center py-2" style={{ fontSize: '0.85rem' }}>
+                  {vehicleSuccess}
+                </div>
+              )}
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '2rem' }}>
+                {vehiclesLoading ? (
+                  <p className="text-muted text-sm">Loading registered vehicles...</p>
+                ) : vehicles.length === 0 ? (
+                  <div style={{ padding: '1.25rem', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border)', textAlign: 'center' }}>
+                    <p className="text-muted text-sm">No vehicles registered yet. Add your first vehicle below to personalize Find Parking categories.</p>
+                  </div>
+                ) : (
+                  vehicles.map(v => (
+                    <div key={v.id} className="flex-between p-4" style={{ background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', gap: '0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0 }}>
+                        <div style={{ fontSize: '1.5rem' }}>{vehicleEmoji[v.vehicleType] || '🚘'}</div>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ fontSize: '0.92rem' }}>{v.brand} {v.model} ({v.color})</strong>
+                          <div style={{ fontSize: '0.75rem', fontFamily: 'mono', color: 'var(--text-muted)', marginTop: '0.15rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                            <span>{v.registrationNumber}</span>
+                            <span className="badge badge-success" style={{ fontSize: '0.65rem', padding: '0.1rem 0.45rem' }}>{v.vehicleType}</span>
+                            <span>{v.fuelType}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <button
+                          type="button"
+                          style={{ background: 'transparent', border: 'none', color: 'var(--primary)', cursor: 'pointer', padding: '0.25rem' }}
+                          onClick={() => handleEditVehicle(v)}
+                          title="Edit Vehicle"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          style={{ background: 'transparent', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '0.25rem' }}
+                          onClick={() => handleDeleteVehicle(v)}
+                          title="Remove Vehicle"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Add / Edit vehicle form */}
+              {showVehicleForm && (
+              <form ref={vehicleFormRef} onSubmit={handleSubmitVehicle} style={{ borderTop: '1px solid var(--border)', paddingTop: '1.5rem' }}>
+                <div className="flex-between" style={{ marginBottom: '1rem' }}>
+                  <h4 style={{ fontSize: '1rem' }}>{editingVehicleId ? 'Edit Vehicle Details' : 'Register New Vehicle'}</h4>
+                  {editingVehicleId && (
+                    <button type="button" className="btn btn-outline btn-sm" onClick={resetVehicleForm}>
+                      Cancel Edit
+                    </button>
+                  )}
+                </div>
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem', marginBottom: '0.8rem' }}>
                   <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-muted">Vehicle Type</label>
+                    <label className="text-xs font-semibold text-muted">Vehicle Category</label>
                     <select 
-                      value={newVehicle.type} 
-                      onChange={e => setNewVehicle({ ...newVehicle, type: e.target.value })}
+                      value={vehicleForm.vehicleType} 
+                      onChange={e => handleVehicleFieldChange('vehicleType', e.target.value)}
                     >
-                      <option value="Car">Car</option>
-                      <option value="Bike">Bike</option>
+                      <option value="CAR">CAR</option>
+                      <option value="BIKE">BIKE</option>
                       <option value="EV">EV</option>
-                      <option value="Truck">Truck</option>
+                      <option value="TRUCK">TRUCK</option>
                     </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Fuel Type</label>
+                    <select 
+                      value={vehicleForm.fuelType} 
+                      onChange={e => handleVehicleFieldChange('fuelType', e.target.value)}
+                    >
+                      <option value="Petrol">Petrol</option>
+                      <option value="Diesel">Diesel</option>
+                      <option value="CNG">CNG</option>
+                      <option value="Electric">Electric</option>
+                      <option value="Hybrid">Hybrid</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem', marginBottom: '0.8rem' }}>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-semibold text-muted">Brand Name</label>
+                    <input
+                      ref={brandInputRef}
+                      type="text"
+                      placeholder="e.g. Hyundai / Tata / Honda"
+                      value={vehicleForm.brand}
+                      onChange={e => handleVehicleFieldChange('brand', e.target.value)}
+                    />
                   </div>
 
                   <div className="flex flex-col gap-1">
                     <label className="text-xs font-semibold text-muted">Model Name</label>
                     <input
                       type="text"
-                      placeholder="e.g. Fortuner / Splendor"
-                      value={newVehicle.model}
-                      onChange={e => setNewVehicle({ ...newVehicle, model: e.target.value })}
+                      placeholder="e.g. Creta / Nexon EV / Activa"
+                      value={vehicleForm.model}
+                      onChange={e => handleVehicleFieldChange('model', e.target.value)}
                     />
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem', marginBottom: '1.2rem' }}>
                   <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-muted">License Plate Number</label>
+                    <label className="text-xs font-semibold text-muted">Registration Number</label>
                     <input
                       type="text"
-                      placeholder="UP-16-CZ-1234"
-                      value={newVehicle.plate}
-                      onChange={e => setNewVehicle({ ...newVehicle, plate: e.target.value })}
+                      placeholder="e.g. UP16XX1234 or 22BH1234AA"
+                      value={vehicleForm.registrationNumber}
+                      onChange={e => handleVehicleFieldChange('registrationNumber', e.target.value)}
                     />
                   </div>
 
@@ -264,17 +475,18 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
                     <label className="text-xs font-semibold text-muted">Vehicle Color</label>
                     <input
                       type="text"
-                      placeholder="e.g. Red / Black"
-                      value={newVehicle.color}
-                      onChange={e => setNewVehicle({ ...newVehicle, color: e.target.value })}
+                      placeholder="e.g. White / Black / Blue"
+                      value={vehicleForm.color}
+                      onChange={e => handleVehicleFieldChange('color', e.target.value)}
                     />
                   </div>
                 </div>
 
-                <button type="submit" className="btn btn-primary w-full" style={{ gap: '0.3rem' }}>
-                  <Plus size={16} /> Add Vehicle Profile
+                <button type="submit" className="btn btn-primary w-full" style={{ gap: '0.3rem' }} disabled={vehicleSaving}>
+                  <Plus size={16} /> {vehicleSaving ? 'Submitting...' : editingVehicleId ? 'Submit & Update Vehicle' : 'Submit & Register Vehicle'}
                 </button>
               </form>
+              )}
             </div>
           )}
 
@@ -347,9 +559,34 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
               </div>
               <div className="flex-between">
                 <span className="text-muted">Verification Level</span>
-                <strong>Level 2 (OTP Pass)</strong>
+                <strong>{currentUser?.phoneVerified ? 'Level 2 (OTP Verified)' : 'Level 1'}</strong>
               </div>
             </div>
+
+            {onDeleteAccount && (
+              <div style={{ borderTop: '1px solid var(--border)', marginTop: '1.2rem', paddingTop: '1.2rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline w-full"
+                  disabled={deletingAccount}
+                  style={{ color: 'var(--danger)', borderColor: 'var(--danger-border)', gap: '0.4rem', fontSize: '0.8rem' }}
+                  onClick={async () => {
+                    if (!window.confirm('Are you sure you want to permanently delete your account? This cannot be undone.')) {
+                      return;
+                    }
+                    setDeletingAccount(true);
+                    try {
+                      await onDeleteAccount();
+                    } catch (err) {
+                      alert(err.message || 'Failed to delete account.');
+                      setDeletingAccount(false);
+                    }
+                  }}
+                >
+                  <Trash2 size={14} /> {deletingAccount ? 'Deleting...' : 'Delete Account'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -358,4 +595,4 @@ export default function ProfilePage({ currentUser, onUserUpdate }) {
   );
 }
 
-const vehicleEmoji = { Car: '🚘', Bike: '🏍️', EV: '⚡', Truck: '🚚' };
+const vehicleEmoji = { CAR: '🚘', BIKE: '🏍️', EV: '⚡', TRUCK: '🚚', Car: '🚘', Bike: '🏍️', Truck: '🚚' };

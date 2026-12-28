@@ -2,12 +2,36 @@ import React, { useState } from 'react';
 import { Calendar, Clock, CreditCard, Ticket, Download, Share2, Sparkles, ChevronRight } from 'lucide-react';
 import { api } from '../api';
 
-export default function BookingFlow({ parking, currentUser, onClose, onBookingSuccess, initialVehicleType }) {
+export default function BookingFlow({
+  parking,
+  currentUser,
+  onClose,
+  onBookingSuccess,
+  initialVehicleType,
+  registeredVehicles = [],
+  selectedVehicle = null
+}) {
+  const toSlotLabel = (cat) => {
+    const map = { CAR: 'Car', BIKE: 'Bike', EV: 'EV', TRUCK: 'Truck' };
+    return map[String(cat || '').toUpperCase()] || cat;
+  };
+
+  const defaultVehicle =
+    selectedVehicle ||
+    (registeredVehicles.length > 0 ? registeredVehicles[0] : null);
+
   const [step, setStep] = useState(1); // 1: Details, 2: Payment, 3: Success
-  const [vehicleType, setVehicleType] = useState(initialVehicleType || 'Car');
+  const [selectedVehicleId, setSelectedVehicleId] = useState(
+    defaultVehicle ? String(defaultVehicle.id) : ''
+  );
+  const [vehicleType, setVehicleType] = useState(
+    initialVehicleType || (defaultVehicle ? toSlotLabel(defaultVehicle.vehicleType) : 'Car')
+  );
   const [vehicleNo, setVehicleNo] = useState(
-    currentUser?.vehicles && currentUser.vehicles.length > 0
-      ? currentUser.vehicles[0].plate
+    defaultVehicle
+      ? defaultVehicle.registrationNumber
+      : currentUser?.vehicles && currentUser.vehicles.length > 0
+      ? currentUser.vehicles[0].plate || currentUser.vehicles[0].registrationNumber || 'DL-3C-AM-1234'
       : 'DL-3C-AM-1234'
   );
   const [bookingDate, setBookingDate] = useState(new Date().toISOString().split('T')[0]);
@@ -22,14 +46,16 @@ export default function BookingFlow({ parking, currentUser, onClose, onBookingSu
   const [bookingId, setBookingId] = useState('');
   const [verificationToken, setVerificationToken] = useState('');
 
-  // Extract Pricing matrix
+  // Extract Pricing matrix (prefers live DB pricing)
   const pricing = parking.pricing || {
     "Car": { "hourly": parking.price || 50, "daily": (parking.price || 50) * 6 },
     "Bike": { "hourly": (parking.price || 50) * 0.4, "daily": (parking.price || 50) * 2.4 },
     "EV": { "hourly": (parking.price || 50) * 1.2, "daily": (parking.price || 50) * 7.2 },
     "Truck": { "hourly": (parking.price || 50) * 2.0, "daily": (parking.price || 50) * 12.0 }
   };
-  const activeRate = pricing[vehicleType] || { hourly: parking.price || 50 };
+  const slotKeyMap = { CAR: 'Car', BIKE: 'Bike', EV: 'EV', TRUCK: 'Truck' };
+  const pricingLookupKey = slotKeyMap[String(vehicleType).toUpperCase()] || vehicleType;
+  const activeRate = pricing[pricingLookupKey] || pricing[vehicleType] || pricing[String(vehicleType).toUpperCase()] || { hourly: parking.price || 50 };
   const hourlyPrice = Number(activeRate.hourly || parking.price || 50);
   const basePrice = hourlyPrice * duration;
   const finalPrice = Math.max(0, basePrice - discount);
@@ -65,7 +91,22 @@ export default function BookingFlow({ parking, currentUser, onClose, onBookingSu
         }
       }
 
-      const res = await api.bookParking(parking._id, vehicleType, currentUser?._id, vehicleNo, finalPrice);
+      const res = await api.bookParking(
+        parking._id || parking.id,
+        vehicleType,
+        currentUser?._id,
+        vehicleNo,
+        finalPrice,
+        {
+          durationHours: duration,
+          promoCode: couponSuccess ? coupon.toUpperCase().trim() : undefined,
+          startTime: bookingDate && bookingTime ? new Date(`${bookingDate}T${bookingTime}:00`).toISOString() : undefined,
+          endTime:
+            bookingDate && bookingTime
+              ? new Date(new Date(`${bookingDate}T${bookingTime}:00`).getTime() + duration * 3600000).toISOString()
+              : undefined
+        }
+      );
       
       // Deduct from wallet client-side to maintain simulation sync
       if (paymentMethod === 'Wallet' && currentUser) {
@@ -129,6 +170,28 @@ export default function BookingFlow({ parking, currentUser, onClose, onBookingSu
           {/* Vehicle Select */}
           <div className="flex flex-col gap-1">
             <label className="text-xs font-semibold text-muted">Active Vehicle Profile</label>
+            {registeredVehicles.length > 0 && (
+              <select
+                value={selectedVehicleId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedVehicleId(id);
+                  const found = registeredVehicles.find((v) => String(v.id) === id);
+                  if (found) {
+                    setVehicleType(toSlotLabel(found.vehicleType));
+                    setVehicleNo(found.registrationNumber);
+                  }
+                }}
+                style={{ marginBottom: '0.4rem' }}
+              >
+                <option value="">Choose from registered fleet...</option>
+                {registeredVehicles.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.brand} {v.model} ({v.vehicleType}) — {v.registrationNumber}
+                  </option>
+                ))}
+              </select>
+            )}
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <select 
                 value={vehicleType} 
