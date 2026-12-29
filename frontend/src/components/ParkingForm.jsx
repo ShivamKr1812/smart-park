@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { LocateFixed, MapPin, RefreshCw, Building2, Plus } from 'lucide-react';
+import { api } from '../api';
 
 const VEHICLE_TYPES = ['Car', 'Bike', 'EV', 'Truck'];
 const VEHICLE_EMOJIS = { Car: '🚘', Bike: '🏍️', EV: '⚡', Truck: '🚚' };
@@ -9,6 +11,10 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
     location: '',
     price: '',
     phone: '',
+    latitude: '',
+    longitude: '',
+    city: '',
+    state: '',
     slots: [], // Array of { type: 'Car', total: 10, available: 10 }
     pricing: {
       Car: { hourly: 50, daily: 300 },
@@ -18,11 +24,18 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
     }
   });
 
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
+
   useEffect(() => {
     if (initialData) {
       const defaultPrice = Number(initialData.price) || 50;
       setForm({
         ...initialData,
+        latitude: initialData.latitude ?? '',
+        longitude: initialData.longitude ?? '',
+        city: initialData.city || '',
+        state: initialData.state || '',
         pricing: initialData.pricing || {
           Car: { hourly: defaultPrice, daily: defaultPrice * 6 },
           Bike: { hourly: Math.round(defaultPrice * 0.4), daily: Math.round(defaultPrice * 2.4) },
@@ -30,8 +43,62 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
           Truck: { hourly: Math.round(defaultPrice * 2.0), daily: Math.round(defaultPrice * 12.0) }
         }
       });
+      setLocationError('');
     }
   }, [initialData]);
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationError('Geolocation is not supported by your browser. Enter address manually.');
+      return;
+    }
+
+    setLocating(true);
+    setLocationError('');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        let resolvedAddress = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+        let resolvedCity = '';
+        let resolvedState = '';
+
+        try {
+          const rev = await api.reverseGeocode(latitude, longitude, accuracy);
+          const loc = rev.data?.location;
+          if (loc) {
+            resolvedAddress =
+              loc.displayName || loc.locality || resolvedAddress;
+            resolvedCity = loc.city || '';
+            resolvedState = loc.state || '';
+          }
+        } catch (_) {
+          // Keep coordinate fallback if reverse-geocode is unavailable
+        }
+
+        setForm((prev) => ({
+          ...prev,
+          location: resolvedAddress,
+          latitude,
+          longitude,
+          city: resolvedCity || prev.city,
+          state: resolvedState || prev.state
+        }));
+        setLocating(false);
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === 1) {
+          setLocationError('Location permission denied. Allow GPS access or enter address manually.');
+        } else if (err.code === 3) {
+          setLocationError('Location request timed out. Retry or enter address manually.');
+        } else {
+          setLocationError('Unable to fetch current location. Please enter address manually.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -100,6 +167,10 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
         location: '',
         price: '',
         phone: '',
+        latitude: '',
+        longitude: '',
+        city: '',
+        state: '',
         slots: [],
         pricing: {
           Car: { hourly: 50, daily: 300 },
@@ -112,12 +183,23 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
   };
 
   return (
-    <div className="glass-card" style={{ border: '1px solid var(--border)', background: 'var(--surface-solid)' }}>
-      <h3 style={{ fontSize: '1.25rem', marginBottom: '1.2rem', fontWeight: '800' }}>
-        {initialData ? '✨ Edit Parking Coordinates' : '✨ List New Garage'}
-      </h3>
+    <div className="glass-card" style={{ border: '1px solid var(--border)', borderTop: '3px solid var(--secondary)', background: 'var(--surface-solid)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem', paddingBottom: '0.75rem', borderBottom: '1px solid var(--border)' }}>
+        <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'var(--secondary-light)', color: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Building2 size={18} />
+        </div>
+        <div>
+          <h3 style={{ fontSize: '1.15rem', fontWeight: '800', margin: 0 }}>
+            {initialData ? 'Edit Garage Details' : 'List New Garage'}
+          </h3>
+          <span className="text-xs text-muted">
+            {initialData ? 'Update slots, tariffs, or coordinates' : 'Register property, slots & tariffs'}
+          </span>
+        </div>
+      </div>
       
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <div className="owner-form-section-title">1. Property Info &amp; Location</div>
         <div className="flex flex-col gap-1">
           <label className="text-xs font-semibold text-muted">Garage Title / Name</label>
           <input 
@@ -130,14 +212,74 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
         </div>
         
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-muted">Physical Address / Locality</label>
+          <div className="flex-between" style={{ gap: '0.5rem' }}>
+            <label className="text-xs font-semibold text-muted">Physical Address / Locality</label>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ padding: '0.28rem 0.65rem', fontSize: '0.72rem', gap: '0.3rem' }}
+              onClick={handleUseCurrentLocation}
+              disabled={locating}
+            >
+              {locating ? (
+                <>
+                  <RefreshCw size={12} className="animate-spin" /> Detecting...
+                </>
+              ) : (
+                <>
+                  <LocateFixed size={12} color="var(--secondary)" /> Use Current Location
+                </>
+              )}
+            </button>
+          </div>
           <input 
             name="location" 
             value={form.location} 
             onChange={handleChange} 
-            placeholder="e.g. Sector 62, Noida" 
+            placeholder="Type address manually or click Use Current Location" 
             required
           />
+          {form.latitude !== '' && form.longitude !== '' && (
+            <div
+              className="flex-between"
+              style={{
+                marginTop: '0.25rem',
+                padding: '0.42rem 0.65rem',
+                borderRadius: '8px',
+                background: 'var(--success-bg)',
+                color: 'var(--success)',
+                fontSize: '0.72rem',
+                fontWeight: '600'
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <MapPin size={12} /> Current Location: {Number(form.latitude).toFixed(5)},{' '}
+                {Number(form.longitude).toFixed(5)}
+              </span>
+              <button
+                type="button"
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'inherit',
+                  fontSize: '0.7rem',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  textDecoration: 'underline'
+                }}
+                onClick={() =>
+                  setForm((prev) => ({ ...prev, latitude: '', longitude: '', city: '', state: '' }))
+                }
+              >
+                Clear GPS
+              </button>
+            </div>
+          )}
+          {locationError && (
+            <span style={{ fontSize: '0.72rem', color: 'var(--danger)', marginTop: '0.15rem' }}>
+              {locationError}
+            </span>
+          )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.8rem' }}>
@@ -167,19 +309,13 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
         </div>
 
         {/* Slot Capacity Grids */}
-        <div className="flex flex-col gap-1.5" style={{ marginTop: '0.5rem' }}>
-          <label className="text-xs font-semibold text-muted">Terminal Slot Capacities</label>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+        <div className="owner-form-section-title">2. Terminal Slot Capacities</div>
+        <div className="flex flex-col gap-1.5">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.45rem' }}>
             {VEHICLE_TYPES.map(vt => (
               <div 
                 key={vt} 
-                style={{ 
-                  background: 'var(--surface-2)', 
-                  padding: '0.6rem 0.4rem', 
-                  borderRadius: 'var(--radius-md)', 
-                  border: '1px solid var(--border)',
-                  textAlign: 'center'
-                }}
+                className="owner-slot-tile"
               >
                 <span style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.2rem' }}>
                   {VEHICLE_EMOJIS[vt]}
@@ -201,8 +337,8 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
         </div>
 
         {/* Dynamic Pricing matrix */}
-        <div className="flex flex-col gap-1.5" style={{ marginTop: '0.5rem' }}>
-          <label className="text-xs font-semibold text-muted">Tariff Settings by Vehicle Type (₹)</label>
+        <div className="owner-form-section-title">3. Tariff Settings by Vehicle Type (₹)</div>
+        <div className="flex flex-col gap-1.5">
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             {VEHICLE_TYPES.map(vt => {
               const rates = form.pricing[vt] || { hourly: 0, daily: 0 };
@@ -256,7 +392,7 @@ export default function ParkingForm({ onSubmit, initialData, onCancel }) {
             </button>
           )}
           <button type="submit" className="btn btn-primary" style={{ flex: 2 }}>
-            {initialData ? 'Update Coordinates' : 'Deploy Listing'}
+            <Plus size={16} /> {initialData ? 'Update Garage' : 'Deploy Listing'}
           </button>
         </div>
       </form>

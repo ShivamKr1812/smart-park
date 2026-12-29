@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import ParkingForm from './ParkingForm';
 import ParkingCard from './ParkingCard';
 import { api } from '../api';
-import { Landmark, Calendar, Clock, BarChart3, AlertCircle, RefreshCw, Star, QrCode, ShieldCheck, Check, Settings2, ShieldAlert } from 'lucide-react';
+import { Landmark, Clock, AlertCircle, RefreshCw, Star, ShieldCheck, Settings2, Search, Building2 } from 'lucide-react';
 
 export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onTabChange }) {
-  const [activeTab, setActiveTab] = useState(initialTab); // 'spaces' | 'pricing' | 'scanner'
+  const [activeTab, setActiveTab] = useState(initialTab); // 'spaces' | 'pricing'
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -18,13 +18,8 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
   const [parkings, setParkings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editData, setEditData] = useState(null);
-
-  // QR Scanner States
-  const [qrTokenInput, setQrTokenInput] = useState('');
-  const [scanning, setScanning] = useState(false);
-  const [scanResult, setScanResult] = useState(null);
-  const [scanError, setScanError] = useState('');
-  const [simulatedBookings, setSimulatedBookings] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [verifFilter, setVerifFilter] = useState('ALL');
 
   // Selected Parking for Pricing view
   const [selectedParkingId, setSelectedParkingId] = useState('');
@@ -40,7 +35,6 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
 
   useEffect(() => {
     fetchParkings();
-    fetchSimulatedBookings();
   }, []);
 
   const fetchParkings = async () => {
@@ -69,31 +63,12 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
 
       setStats(prev => ({
         ...prev,
-        totalCapacity: capacitySum || 45
+        totalCapacity: capacitySum
       }));
     } catch (err) {
       console.error(err);
     }
     setLoading(false);
-  };
-
-  const fetchSimulatedBookings = async () => {
-    // Read all bookings from history in local db to list in scanner for simulation ease
-    try {
-      const dbRes = await fetch(`${api.verifyBookingQr ? api.verifyBookingQr.toString().split('/verify')[0] : 'http://localhost:5000'}/all`);
-      // Since there is no public get all bookings route, we query simulated history using dummy/owner mappings,
-      // or we query history from local user accounts. For simplicity, we query general user history or load mock.
-    } catch (e) {}
-  };
-
-  // Quick simulation triggers to pull latest bookings for the owner's garages
-  const loadActiveMockBookings = async () => {
-    try {
-      // Fetch bookings list directly from database mock to help users test scanner instantly
-      const baseUrl = process.env.REACT_APP_API_URL || process.env.VITE_API_URL || 'http://localhost:5000';
-      const res = await fetch(`${baseUrl}/history/${currentUser._id}`);
-      // Fallback: fetch a general dump or search
-    } catch (e) {}
   };
 
   const handleFormSubmit = async (formData) => {
@@ -168,30 +143,35 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
     }
   };
 
-  // QR Scanning Simulation Triggers
-  const triggerQrVerification = async (token) => {
-    setScanning(true);
-    setScanResult(null);
-    setScanError('');
-    try {
-      const res = await api.verifyBookingQr(token);
-      setScanResult(res.data);
-      // Re-fetch capacities to show updated slots instantly
-      fetchParkings();
-    } catch (err) {
-      setScanError(err.message || "Failed to scan or resolve token coordinates");
-    }
-    setScanning(false);
-  };
+  const filteredParkings = parkings.filter((p) => {
+    const matchesVerif =
+      verifFilter === 'ALL' ||
+      String(p.verificationStatus || 'NOT_SUBMITTED').toUpperCase() === verifFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      String(p.title || '').toLowerCase().includes(q) ||
+      String(p.location || '').toLowerCase().includes(q);
+    return matchesVerif && matchesQuery;
+  });
+
+  const approvedCount = parkings.filter(
+    (p) => String(p.verificationStatus || '').toUpperCase() === 'APPROVED'
+  ).length;
 
   return (
     <div style={{ width: '100%' }}>
       
       {/* Top Header */}
-      <div className="flex-between pb-4 mb-6" style={{ borderBottom: '1px solid var(--border)' }}>
+      <div className="flex-between pb-4 mb-6" style={{ borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2 style={{ fontSize: '1.7rem', fontWeight: '800' }}>Manage Listed Spaces</h2>
-          <p className="text-muted text-sm font-light">Monitor garage capacities, edit tariffs, and review customer bookings.</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <h2 style={{ fontSize: '1.7rem', fontWeight: '800' }}>Manage Listed Spaces</h2>
+            <span className="badge badge-success">Owner Workspace</span>
+          </div>
+          <p className="text-muted text-sm font-light" style={{ marginTop: '0.2rem' }}>
+            Deploy garages, configure vehicle-wise slot capacities &amp; tariffs, and track verification readiness.
+          </p>
         </div>
         <button className="btn btn-outline btn-sm" onClick={fetchParkings} disabled={loading}>
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh Telemetry
@@ -212,16 +192,6 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
         >
           <Settings2 size={15} /> Pricing Grid
         </button>
-        <button 
-          className={`sp-tab ${activeTab === 'scanner' ? 'active' : ''}`}
-          onClick={() => {
-            switchTab('scanner');
-            setScanResult(null);
-            setScanError('');
-          }}
-        >
-          <QrCode size={15} /> QR Scanner Simulator
-        </button>
       </div>
 
       {/* Spaces tab panel */}
@@ -230,42 +200,48 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
           
           {/* Stats row */}
           <div className="stats-row" style={{ marginBottom: 0 }}>
-            <div className="glass-card flex-between">
+            <div className="glass-card owner-stat-card flex-between">
               <div>
                 <span className="text-muted text-xs font-mono uppercase tracking-wider">Total Slot Capacity</span>
-                <h3 style={{ fontSize: '1.8rem', fontWeight: '800', marginTop: '0.2rem' }}>{stats.totalCapacity} Slots</h3>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '0.2rem' }}>{stats.totalCapacity} Slots</h3>
+                <span className="text-xs text-muted">Across {parkings.length} {parkings.length === 1 ? 'garage' : 'garages'}</span>
               </div>
               <div style={{ color: 'var(--primary)', background: 'var(--primary-light)', padding: '0.8rem', borderRadius: '12px' }}>
                 <Landmark size={20} />
               </div>
             </div>
 
-            <div className="glass-card flex-between">
+            <div className="glass-card owner-stat-card accent-orange flex-between">
               <div>
                 <span className="text-muted text-xs font-mono uppercase tracking-wider">Operational Status</span>
-                <h3 style={{ fontSize: '1.8rem', fontWeight: '800', marginTop: '0.2rem', color: 'var(--success)' }}>Active</h3>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '0.2rem', color: 'var(--success)' }}>Active</h3>
+                <span className="text-xs text-muted">Live listing management</span>
               </div>
               <div style={{ color: 'var(--secondary)', background: 'var(--secondary-light)', padding: '0.8rem', borderRadius: '12px' }}>
                 <Clock size={20} />
               </div>
             </div>
 
-            <div className="glass-card flex-between">
+            <div className="glass-card owner-stat-card accent-green flex-between">
               <div>
-                <span className="text-muted text-xs font-mono uppercase tracking-wider">Scanner Telemetry</span>
-                <h3 style={{ fontSize: '1.8rem', fontWeight: '800', marginTop: '0.2rem', color: 'var(--primary)' }}>Online</h3>
+                <span className="text-muted text-xs font-mono uppercase tracking-wider">Registered Garages</span>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '0.2rem', color: 'var(--primary)' }}>
+                  {parkings.length} {parkings.length === 1 ? 'Site' : 'Sites'}
+                </h3>
+                <span className="text-xs text-muted">{approvedCount} verified &amp; bookable</span>
               </div>
               <div style={{ color: 'var(--success)', background: 'var(--success-bg)', padding: '0.8rem', borderRadius: '12px' }}>
                 <ShieldCheck size={20} />
               </div>
             </div>
 
-            <div className="glass-card flex-between">
+            <div className="glass-card owner-stat-card accent-amber flex-between">
               <div>
                 <span className="text-muted text-xs font-mono uppercase tracking-wider">Avg Customer Rating</span>
-                <h3 style={{ fontSize: '1.8rem', fontWeight: '800', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                <h3 style={{ fontSize: '1.75rem', fontWeight: '800', marginTop: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                   {stats.avgRating} <Star size={16} fill="#fbbf24" color="#fbbf24" />
                 </h3>
+                <span className="text-xs text-muted">Parker feedback score</span>
               </div>
               <div style={{ color: 'var(--accent)', background: 'var(--accent-light)', padding: '0.8rem', borderRadius: '12px' }}>
                 <Star size={20} />
@@ -285,21 +261,70 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
 
             {/* Right Col Listing catalog */}
             <div className="glass-card">
-              <h3 style={{ fontSize: '1.2rem', marginBottom: '1.2rem', fontWeight: '800' }}>Registered Parking Lots</h3>
+              <div className="flex-between mb-4 pb-3" style={{ borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: '0.75rem' }}>
+                <div>
+                  <h3 style={{ fontSize: '1.18rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <Building2 size={18} color="var(--primary)" /> Registered Parking Lots
+                    <span className="badge" style={{ background: 'var(--primary-light)', color: 'var(--primary)', fontSize: '0.72rem' }}>
+                      {filteredParkings.length}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-muted mt-1">
+                    Manage active listings, edit tariffs, or check verification readiness.
+                  </p>
+                </div>
+
+                {parkings.length > 0 && (
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <div style={{ position: 'relative', minWidth: '190px' }}>
+                      <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                      <input
+                        type="text"
+                        placeholder="Search garage or area..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        style={{ padding: '0.45rem 0.75rem 0.45rem 2rem', fontSize: '0.8rem' }}
+                      />
+                    </div>
+                    <select
+                      value={verifFilter}
+                      onChange={(e) => setVerifFilter(e.target.value)}
+                      style={{ width: 'auto', padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="APPROVED">Approved</option>
+                      <option value="PENDING">Pending Review</option>
+                      <option value="NOT_SUBMITTED">Not Submitted</option>
+                      <option value="REJECTED">Rejected</option>
+                      <option value="ACTION_REQUIRED">Requires Changes</option>
+                    </select>
+                  </div>
+                )}
+              </div>
               
               {loading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="skeleton" style={{ height: '140px', width: '100%' }} />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+                  <div className="skeleton" style={{ height: '240px', width: '100%' }} />
+                  <div className="skeleton" style={{ height: '240px', width: '100%' }} />
                 </div>
               ) : parkings.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-light)' }}>
-                  <AlertCircle size={36} style={{ margin: '0 auto 1rem auto', opacity: '0.4' }} />
-                  <h4>No listings deployed</h4>
-                  <p className="text-xs">Submit the coordination listing form to go live.</p>
+                <div style={{ textAlign: 'center', padding: '3.5rem 1.25rem', border: '2px dashed var(--border)', borderRadius: 'var(--radius-md)', background: 'var(--surface-2)' }}>
+                  <div style={{ width: '56px', height: '56px', borderRadius: '16px', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
+                    <Landmark size={26} />
+                  </div>
+                  <h4 style={{ fontSize: '1.05rem', fontWeight: '800' }}>No garages registered yet</h4>
+                  <p className="text-xs text-muted mt-1" style={{ maxWidth: '340px', margin: '0.35rem auto 0 auto' }}>
+                    Fill in the <strong>List New Garage</strong> form on the left to deploy your first parking facility.
+                  </p>
+                </div>
+              ) : filteredParkings.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
+                  <AlertCircle size={30} style={{ margin: '0 auto 0.6rem auto', opacity: 0.4 }} />
+                  <p className="text-sm">No registered garages match your search or filter.</p>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
-                  {parkings.map(p => (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(285px, 1fr))', gap: '1rem' }}>
+                  {filteredParkings.map(p => (
                     <ParkingCard 
                       key={p._id} 
                       parking={p} 
@@ -389,159 +414,6 @@ export default function OwnerDashboard({ currentUser, initialTab = 'spaces', onT
               </div>
             )}
           </div>
-        </div>
-      )}
-
-      {/* QR Scanner Simulator Tab */}
-      {activeTab === 'scanner' && (
-        <div className="owner-scanner-grid">
-          
-          {/* Left Column: Input and Simulator Actions */}
-          <div className="glass-card">
-            <h3 style={{ fontSize: '1.3rem', fontWeight: '800', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <QrCode size={20} color="var(--primary)" /> Entry & Exit Scanner
-            </h3>
-            <p className="text-muted text-xs mb-4">
-              Simulate entry/exit verification. Scan customer QR codes or type verification tokens to process slots.
-            </p>
-
-            <div style={{ background: 'black', borderRadius: '12px', height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'white', marginBottom: '1.5rem', border: '3px dashed var(--primary-hover)', position: 'relative', overflow: 'hidden' }}>
-              {/* Virtual Scanner Layout */}
-              <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'linear-gradient(rgba(16, 185, 129, 0.08) 50%, rgba(16, 185, 129, 0) 50%)', backgroundSize: '100% 20px', animation: 'scanline 2s linear infinite' }} />
-              <QrCode size={48} className="text-[#10b981] animate-pulse" />
-              <span style={{ fontSize: '0.75rem', marginTop: '0.8rem', zIndex: 1, fontFamily: 'mono', letterSpacing: '0.1em', color: 'var(--primary)' }}>SCANNING MATRIX ACTIVE</span>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-muted">Input Verification Token / Booking ID</label>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <input 
-                  type="text" 
-                  placeholder="e.g. TOKEN-567812-168800..." 
-                  value={qrTokenInput}
-                  onChange={(e) => setQrTokenInput(e.target.value)}
-                  style={{ flex: 1 }}
-                />
-                <button 
-                  className="btn btn-primary" 
-                  disabled={scanning || !qrTokenInput}
-                  onClick={() => triggerQrVerification(qrTokenInput)}
-                >
-                  {scanning ? 'Verifying...' : 'Verify'}
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Simulation Help Card */}
-            <div style={{ marginTop: '1.5rem', padding: '1rem', background: 'var(--surface-2)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-              <h4 style={{ fontSize: '0.85rem', marginBottom: '0.5rem', fontWeight: '700' }}>💡 Scanner Testing Hack</h4>
-              <p className="text-muted text-xs">
-                To test the entry/exit barrier loop:
-                <ol style={{ paddingLeft: '1.1rem', marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                  <li>Book a parking space in the Parker dashboard.</li>
-                  <li>Copy the <strong>"Verification Token"</strong> shown on the final success ticket.</li>
-                  <li>Switch back here, paste the token above, and click **Verify**.</li>
-                  <li>Observe entry scans marking tickets as **Checked-In**, and exit scans releasing slots back to capacity!</li>
-                </ol>
-              </p>
-            </div>
-          </div>
-
-          {/* Right Column: Scan Result Ticket */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            
-            {scanResult && (
-              <div className="glass-card animate-scale-in" style={{ border: '1.5px solid var(--primary)', background: 'var(--surface-solid)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-                  <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', padding: '0.4rem', borderRadius: '50%' }}>
-                    <ShieldCheck size={20} />
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--primary)' }}>
-                      {scanResult.status === 'Checked-In' ? '✅ Entry Approved' : '✅ Exit Approved'}
-                    </h4>
-                    <span className="text-xs text-muted">Verification coordinates decrypted</span>
-                  </div>
-                </div>
-
-                {/* Ticket Details */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.8rem', borderTop: '1px dashed var(--border)', paddingTop: '0.8rem' }}>
-                  <div className="flex-between">
-                    <span className="text-muted">Parker Name</span>
-                    <strong>{scanResult.booking?.userName || 'Parker'}</strong>
-                  </div>
-                  <div className="flex-between">
-                    <span className="text-muted">License Plate</span>
-                    <strong style={{ fontFamily: 'mono' }}>{scanResult.booking?.vehicleNo || 'Unknown'}</strong>
-                  </div>
-                  <div className="flex-between">
-                    <span className="text-muted">Vehicle Segment</span>
-                    <strong>{scanResult.booking?.vehicleType || 'Car'}</strong>
-                  </div>
-                  <div className="flex-between">
-                    <span className="text-muted">Terminal Sector</span>
-                    <strong>{scanResult.booking?.parkingName || 'Sector Spot'}</strong>
-                  </div>
-                  <div className="flex-between">
-                    <span className="text-muted">Booking Reference</span>
-                    <strong style={{ fontFamily: 'mono' }}>SP-{scanResult.booking?._id || 'ID'}</strong>
-                  </div>
-                  
-                  {scanResult.action === 'entry' && (
-                    <div className="flex-between" style={{ marginTop: '0.5rem', padding: '0.4rem', background: 'var(--primary-light)', borderRadius: '6px' }}>
-                      <span style={{ color: 'var(--primary)', fontWeight: '600' }}>Entry Timestamp</span>
-                      <strong style={{ color: 'var(--primary)', fontFamily: 'mono' }}>
-                        {new Date(scanResult.booking?.entryTime).toLocaleTimeString()}
-                      </strong>
-                    </div>
-                  )}
-
-                  {scanResult.action === 'exit' && (
-                    <div className="flex-between" style={{ marginTop: '0.5rem', padding: '0.4rem', background: 'var(--accent-light)', borderRadius: '6px' }}>
-                      <span style={{ color: 'var(--accent)', fontWeight: '600' }}>Exit Timestamp</span>
-                      <strong style={{ color: 'var(--accent)', fontFamily: 'mono' }}>
-                        {new Date(scanResult.booking?.exitTime).toLocaleTimeString()}
-                      </strong>
-                    </div>
-                  )}
-
-                  {scanResult.action === 'exit' && (
-                    <div style={{ marginTop: '0.4rem', fontSize: '0.7rem', color: '#10b981', fontWeight: '600', textAlign: 'center' }}>
-                      ⚡ Slot released back to {scanResult.booking?.vehicleType} fleet inventory!
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {scanError && (
-              <div className="glass-card animate-scale-in" style={{ border: '1.5px solid var(--danger)', background: 'var(--surface-solid)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.8rem' }}>
-                  <div style={{ background: 'var(--danger-bg)', color: 'var(--danger)', padding: '0.4rem', borderRadius: '50%' }}>
-                    <ShieldAlert size={20} />
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: '1rem', fontWeight: '800', color: 'var(--danger)' }}>Scan Denied</h4>
-                    <span className="text-xs text-muted">Ticket security failure</span>
-                  </div>
-                </div>
-                <p style={{ fontSize: '0.8rem', color: 'var(--danger)', fontWeight: '600', background: 'var(--danger-bg)', padding: '0.5rem', borderRadius: '6px', textAlign: 'center' }}>
-                  {scanError}
-                </p>
-              </div>
-            )}
-
-            {/* Empty state when no scan performed */}
-            {!scanResult && !scanError && (
-              <div style={{ textAlign: 'center', padding: '3rem 1rem', border: '2.5px dashed var(--border)', borderRadius: '12px' }}>
-                <QrCode size={40} style={{ margin: '0 auto 0.8rem auto', opacity: '0.3' }} />
-                <h4 style={{ fontSize: '0.9rem', color: 'var(--text-light)', fontWeight: '700' }}>No ticket scanned</h4>
-                <p className="text-xs text-muted mt-0.5">Input a verification token to evaluate barrier clearances.</p>
-              </div>
-            )}
-
-          </div>
-
         </div>
       )}
 

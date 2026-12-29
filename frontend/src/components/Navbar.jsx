@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import ProfileDropdown from './ProfileDropdown';
-import { Bell, Sun, Moon, LogIn, UserPlus, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Bell, Sun, Moon, LogIn, UserPlus } from 'lucide-react';
 
 export default function Navbar({ 
   currentUser, 
@@ -37,14 +37,6 @@ export default function Navbar({
     return (
       <header className="sp-topbar">
         <div className="sp-topbar-left">
-          <button
-            type="button"
-            className="sp-icon-btn"
-            onClick={toggleSidebar}
-            title={isSidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
-          >
-            {isSidebarExpanded ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
-          </button>
           <span className="badge badge-success" style={{ textTransform: 'uppercase', fontSize: '0.68rem' }}>
             {currentUser.role}
           </span>

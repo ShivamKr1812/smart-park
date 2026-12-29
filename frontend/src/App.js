@@ -13,6 +13,8 @@ import SupportPage from './components/SupportPage';
 import LandingPage from './components/LandingPage';
 import BookingPage from './components/BookingPage';
 import AIMonitoringPage from './components/AIMonitoring/AIMonitoringPage';
+import OwnershipVerificationPage from './components/OwnershipVerificationPage';
+import OwnerAccountDetailsPage from './components/OwnerAccountDetailsPage';
 
 export default function App() {
   const navigate = useNavigate();
@@ -153,6 +155,7 @@ export default function App() {
       return (
         <ProfilePage
           currentUser={currentUser}
+          onNavigatePage={handleSelectPage}
           onUserUpdate={async (updated) => {
             setCurrentUser(updated);
             localStorage.setItem('smartpark-user', JSON.stringify(updated));
@@ -185,19 +188,47 @@ export default function App() {
       if (currentPage === 'owner-ai-monitoring') {
         return <AIMonitoringPage currentUser={currentUser} />;
       }
+      if (currentPage === 'owner-ownership-verification') {
+        return (
+          <OwnershipVerificationPage
+            currentUser={currentUser}
+            onBackToProfile={() => handleSelectPage('profile')}
+            onGoToGarages={() => handleSelectPage('owner-dashboard')}
+          />
+        );
+      }
+      if (currentPage === 'owner-account-details') {
+        return (
+          <OwnerAccountDetailsPage
+            currentUser={currentUser}
+            onBackToProfile={() => handleSelectPage('profile')}
+            onOpenVerification={() => handleSelectPage('owner-ownership-verification')}
+            onUserUpdate={async (updated) => {
+              setCurrentUser(updated);
+              localStorage.setItem('smartpark-user', JSON.stringify(updated));
+              const { api } = await import('./api');
+              const res = await api.updateUser(updated._id, {
+                name: updated.name,
+                phone: updated.phone,
+                wallet: updated.wallet,
+                vehicles: updated.vehicles
+              });
+              if (res.data) {
+                setCurrentUser(res.data);
+                localStorage.setItem('smartpark-user', JSON.stringify(res.data));
+              }
+            }}
+          />
+        );
+      }
       const initialTab =
-        currentPage === 'owner-pricing'
-          ? 'pricing'
-          : currentPage === 'owner-scanner'
-          ? 'scanner'
-          : 'spaces';
+        currentPage === 'owner-pricing' ? 'pricing' : 'spaces';
       return (
         <OwnerDashboard
           currentUser={currentUser}
           initialTab={initialTab}
           onTabChange={(tab) => {
             if (tab === 'pricing') setCurrentPage('owner-pricing');
-            else if (tab === 'scanner') setCurrentPage('owner-scanner');
             else setCurrentPage('owner-dashboard');
           }}
         />
@@ -236,8 +267,9 @@ export default function App() {
     }
     if (currentUser.role === 'owner') {
       if (currentPage === 'owner-ai-monitoring') return 'AI Monitoring';
+      if (currentPage === 'owner-ownership-verification') return 'Ownership & Authorization Verification';
+      if (currentPage === 'owner-account-details') return 'Account Details — Property Portfolio';
       if (currentPage === 'owner-pricing') return 'Pricing Grid';
-      if (currentPage === 'owner-scanner') return 'QR Scanner Simulator';
       return 'Owner Workspace — Garages & Spots';
     }
     if (currentPage === 'history') return 'My Bookings';

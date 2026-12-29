@@ -51,4 +51,5 @@ secrets.json
 
 # Uploads and mock DB
 **/uploads/
+**/private_uploads/
 **/db.json

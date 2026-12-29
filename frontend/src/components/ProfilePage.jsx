@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, ShieldCheck, Car, Wallet, Plus, CreditCard, Sparkles, RefreshCw, Trash2, Edit2 } from 'lucide-react';
 import { api } from '../api';
+import { VERIFICATION_DEMO_MODE, getDemoVerificationData } from './verificationDemoStore';
 
 const EMPTY_VEHICLE_FORM = {
   vehicleType: 'CAR',
@@ -11,8 +12,11 @@ const EMPTY_VEHICLE_FORM = {
   fuelType: 'Petrol'
 };
 
-export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount }) {
-  const [activeSubTab, setActiveSubTab] = useState('account'); // 'account', 'vehicles', 'wallet'
+export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount, onNavigatePage }) {
+  const isOwner = currentUser?.role === 'owner';
+  const isAdmin = currentUser?.role === 'admin';
+  const [activeSubTab, setActiveSubTab] = useState(isOwner ? 'wallet' : 'account'); // 'account', 'vehicles', 'wallet'
+  const [ownerSummary, setOwnerSummary] = useState(null);
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -71,19 +75,39 @@ export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount
   };
 
   useEffect(() => {
-    if (currentUser?._id && !isMockGoogleUser) {
+    if (!isOwner && currentUser?._id && !isMockGoogleUser) {
       fetchVehicles();
     }
-  }, [currentUser?._id]);
+  }, [currentUser?._id, isOwner]);
 
   useEffect(() => {
-    if (activeSubTab === 'vehicles' && currentUser?._id && !isMockGoogleUser) {
+    if (!isOwner && activeSubTab === 'vehicles' && currentUser?._id && !isMockGoogleUser) {
       fetchVehicles();
     }
-  }, [activeSubTab]);
+  }, [activeSubTab, isOwner]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    if (VERIFICATION_DEMO_MODE) {
+      setOwnerSummary(getDemoVerificationData().summary);
+      return;
+    }
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.getOwnerVerificationProperties();
+        if (mounted && res.data?.summary) {
+          setOwnerSummary(res.data.summary);
+        }
+      } catch (_) {}
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isOwner]);
 
   const initials = (form.name || form.email || 'U').slice(0, 2).toUpperCase();
-  const roleLabel = currentUser?.role === 'owner' ? 'Park Owner' : 'Parker';
+  const roleLabel = isAdmin ? 'Admin' : isOwner ? 'Park Owner' : 'Parker';
 
   const handleSaveAccount = () => {
     setEditing(false);
@@ -233,20 +257,32 @@ export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount
         </div>
 
         {/* Dynamic sub tab picker */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', minWidth: '180px' }}>
-          <button 
-            className={`btn btn-sm ${activeSubTab === 'account' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setActiveSubTab('account')}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', minWidth: '195px' }}>
+          <button
+            className={`btn btn-sm ${!isOwner && activeSubTab === 'account' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => {
+              if (isOwner && onNavigatePage) onNavigatePage('owner-account-details');
+              else setActiveSubTab('account');
+            }}
           >
             👤 Account Details
           </button>
-          <button 
-            className={`btn btn-sm ${activeSubTab === 'vehicles' ? 'btn-primary' : 'btn-outline'}`}
-            onClick={() => setActiveSubTab('vehicles')}
-          >
-            🚘 My Vehicles
-          </button>
-          <button 
+          {isOwner ? (
+            <button
+              className="btn btn-sm btn-outline"
+              onClick={() => onNavigatePage && onNavigatePage('owner-ownership-verification')}
+            >
+              🛡️ Ownership Verification
+            </button>
+          ) : (
+            <button
+              className={`btn btn-sm ${activeSubTab === 'vehicles' ? 'btn-primary' : 'btn-outline'}`}
+              onClick={() => setActiveSubTab('vehicles')}
+            >
+              🚘 My Vehicles
+            </button>
+          )}
+          <button
             className={`btn btn-sm ${activeSubTab === 'wallet' ? 'btn-primary' : 'btn-outline'}`}
             onClick={() => setActiveSubTab('wallet')}
           >
@@ -265,7 +301,7 @@ export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount
       <div className="dashboard-grid">
         
         {/* Main interactive panel */}
-        <div className="col-8">
+        <div className={isAdmin ? 'col-8' : 'col-12'}>
           {activeSubTab === 'account' && (
             <div className="glass-card">
               <div className="flex-between mb-6 pb-2" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -491,58 +527,143 @@ export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount
           )}
 
           {activeSubTab === 'wallet' && (
-            <div className="glass-card">
-              <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Wallet size={18} /> Wallet Gateway
-              </h3>
-              <p className="text-muted text-xs mb-6">Recharge instantly via linked cards or UPI channels.</p>
+            <div className="glass-card wallet-card-shell">
+              <div className="wallet-hero-banner">
+                <div>
+                  <h3 style={{ fontSize: '1.25rem', color: '#ffffff', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+                    <Wallet size={19} color="#fb923c" /> Wallet Gateway
+                  </h3>
+                  <p style={{ fontSize: '0.78rem', color: 'rgba(226, 232, 240, 0.82)', marginTop: '0.25rem' }}>
+                    {isOwner
+                      ? 'Manage your Owner Workspace wallet balance, payouts, and payment logs.'
+                      : 'Recharge instantly via linked cards or UPI channels.'}
+                  </p>
+                </div>
+                <div className="wallet-balance-box">
+                  <span className="wallet-balance-label">Current Balance</span>
+                  <strong className="wallet-balance-amount">
+                    ₹{Number(currentUser?.wallet || 0).toFixed(2)}
+                  </strong>
+                </div>
+              </div>
 
-              <div style={{ display: 'flex', gap: '0.8rem', marginBottom: '2rem' }}>
-                <input
-                  type="number"
-                  placeholder="Enter top up amount (₹)"
-                  value={rechargeAmt}
-                  onChange={e => setRechargeAmt(e.target.value)}
-                  style={{ flex: 1 }}
-                  min="1"
-                />
-                <button 
-                  className="btn btn-primary" 
-                  onClick={handleWalletRecharge}
-                  disabled={recharging}
-                  style={{ gap: '0.4rem' }}
+              {isOwner && ownerSummary && (
+                <div
+                  style={{
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem'
+                  }}
                 >
-                  {recharging ? <RefreshCw size={14} className="animate-spin" /> : <CreditCard size={14} />} Recharge
-                </button>
+                  <div>
+                    <strong style={{ fontSize: '0.84rem' }}>Property Verification Summary</strong>
+                    <div className="text-xs text-muted">
+                      {ownerSummary.approvedProperties} Approved • {ownerSummary.pendingProperties} Pending •{' '}
+                      {ownerSummary.notSubmittedProperties} Not Submitted
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.45rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => onNavigatePage && onNavigatePage('owner-account-details')}
+                    >
+                      My Properties
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => onNavigatePage && onNavigatePage('owner-ownership-verification')}
+                    >
+                      Verify Properties
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="wallet-recharge-box">
+                <div className="wallet-recharge-row">
+                  <input
+                    type="number"
+                    placeholder="Enter top up amount (₹)"
+                    value={rechargeAmt}
+                    onChange={e => setRechargeAmt(e.target.value)}
+                    style={{ flex: 1 }}
+                    min="1"
+                  />
+                  <button 
+                    className="btn btn-primary" 
+                    onClick={handleWalletRecharge}
+                    disabled={recharging}
+                    style={{ gap: '0.4rem' }}
+                  >
+                    {recharging ? <RefreshCw size={14} className="animate-spin" /> : <CreditCard size={14} />} Recharge
+                  </button>
+                </div>
+                <div className="wallet-presets">
+                  {[100, 250, 500, 1000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      className="wallet-preset-chip"
+                      onClick={() => setRechargeAmt(String(amt))}
+                    >
+                      +₹{amt}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Transaction history list */}
-              <h4 style={{ fontSize: '0.95rem', marginBottom: '1rem' }}>Transaction History</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                {walletHistory.map(w => (
-                  <div key={w.id} className="flex-between p-3.5" style={{ background: 'var(--surface-solid)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.8rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                      <strong>{w.type}</strong>
-                      <span className="text-muted" style={{ fontSize: '0.7rem' }}>{w.date}</span>
-                    </div>
+              <div>
+                <h4 style={{ fontSize: '0.95rem', marginBottom: '0.75rem', fontWeight: '800' }}>
+                  Transaction History
+                </h4>
+                <div className="wallet-tx-list">
+                  {walletHistory.map(w => {
+                    const isCredit = w.amt > 0;
+                    return (
+                      <div key={w.id} className="wallet-tx-item">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                          <div className={`wallet-tx-icon ${isCredit ? 'credit' : 'debit'}`}>
+                            {isCredit ? '↑' : '↓'}
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+                            <strong style={{ fontSize: '0.84rem' }}>{w.type}</strong>
+                            <span className="text-muted" style={{ fontSize: '0.72rem' }}>{w.date}</span>
+                          </div>
+                        </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                      <strong style={{ color: w.amt > 0 ? 'var(--success)' : 'var(--danger)' }}>
-                        {w.amt > 0 ? `+₹${w.amt}` : `-₹${Math.abs(w.amt)}`}
-                      </strong>
-                      <div className="text-muted" style={{ fontSize: '0.65rem' }}>{w.status}</div>
-                    </div>
-                  </div>
-                ))}
+                        <div style={{ textAlign: 'right' }}>
+                          <strong style={{ fontSize: '0.9rem', color: isCredit ? 'var(--success)' : 'var(--danger)' }}>
+                            {isCredit ? `+₹${w.amt}` : `-₹${Math.abs(w.amt)}`}
+                          </strong>
+                          <div>
+                            <span className={`badge ${isCredit ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '0.62rem', padding: '1px 6px' }}>
+                              {w.status}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
             </div>
           )}
         </div>
 
-        {/* Right side: Security settings / credentials badge */}
+        {/* Right side: Security settings / credentials badge (Admin only) */}
+        {isAdmin && (
         <div className="col-4">
-          <div className="glass-card" style={{ text: 'center' }}>
+          <div className="glass-card" style={{ textAlign: 'center' }}>
             <div style={{ width: '45px', height: '45px', borderRadius: '12px', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
               <ShieldCheck size={20} />
             </div>
@@ -589,6 +710,7 @@ export default function ProfilePage({ currentUser, onUserUpdate, onDeleteAccount
             )}
           </div>
         </div>
+        )}
 
       </div>
     </div>

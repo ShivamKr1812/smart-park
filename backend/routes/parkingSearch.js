@@ -365,7 +365,8 @@ function formatSearchParkingRow(row, selectedCategory, slotSummaryMap = null) {
     operatingHours: row.operating_hours || null,
     openingTime: row.opening_time || null,
     closingTime: row.closing_time || null,
-    parkingStatus: row.parking_status || "ACTIVE"
+    parkingStatus: row.parking_status || "ACTIVE",
+    verificationStatus: row.verification_status || "NOT_SUBMITTED"
   };
 }
 
@@ -689,7 +690,10 @@ function createParkingSearchRouter({ pool, authenticateToken }) {
         return `$${whereParams.length}`;
       };
 
-      const whereClauses = ["COALESCE(p.parking_status, 'ACTIVE') = 'ACTIVE'"];
+      const whereClauses = [
+        "COALESCE(p.parking_status, 'ACTIVE') = 'ACTIVE'",
+        "COALESCE(p.verification_status, 'NOT_SUBMITTED') = 'APPROVED'"
+      ];
       const rateSlotKey = effectiveCategory ? SLOT_KEY_BY_CATEGORY[effectiveCategory] : "Car";
 
       // Distance expression (Haversine in km) when coordinates provided

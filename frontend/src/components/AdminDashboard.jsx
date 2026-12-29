@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Activity, ShieldAlert, Cpu, ArrowUpRight, CheckCircle2, User, RefreshCw, BarChart } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Activity, ShieldAlert, Cpu, ArrowUpRight, CheckCircle2, User, RefreshCw, BarChart, ShieldCheck, Eye, X, Download } from 'lucide-react';
 import { api } from '../api';
+import { getStatusMeta, formatDateTime, formatFileSize, loadSecureDocumentPreview } from './verificationUi';
 
 export default function AdminDashboard({ activeSection = 'admin' }) {
   const [loading, setLoading] = useState(false);
@@ -21,9 +22,25 @@ export default function AdminDashboard({ activeSection = 'admin' }) {
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [aiInsight, setAiInsight] = useState(null);
 
+  // Admin Property Verification Queue
+  const [verifications, setVerifications] = useState([]);
+  const [verifFilter, setVerifFilter] = useState('ALL');
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [reviewRemarks, setReviewRemarks] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [docPreview, setDocPreview] = useState(null);
+
+  const loadVerifications = useCallback(async (status = verifFilter) => {
+    try {
+      const res = await api.getAdminVerifications(status);
+      setVerifications(res.data?.verifications || []);
+    } catch (_) {}
+  }, [verifFilter]);
+
   useEffect(() => {
     fetchGlobalStats();
-  }, []);
+    loadVerifications();
+  }, [loadVerifications]);
 
   const fetchGlobalStats = async () => {
     setLoading(true);
@@ -43,6 +60,34 @@ export default function AdminDashboard({ activeSection = 'admin' }) {
       console.error(e);
     }
     setLoading(false);
+  };
+
+  const handleAdminReview = async (decision) => {
+    if (!reviewTarget) return;
+    if ((decision === 'REJECT' || decision === 'ACTION_REQUIRED') && reviewRemarks.trim().length < 3) {
+      alert('Please enter a reason/remarks when rejecting or requesting changes.');
+      return;
+    }
+    setReviewSubmitting(true);
+    try {
+      await api.reviewPropertyVerification(reviewTarget.parkingId, decision, reviewRemarks.trim());
+      setReviewTarget(null);
+      setReviewRemarks('');
+      await loadVerifications();
+    } catch (err) {
+      alert(err.message || 'Failed to submit review decision.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const openAdminDoc = async (doc) => {
+    try {
+      const preview = await loadSecureDocumentPreview(doc);
+      setDocPreview(preview);
+    } catch (err) {
+      alert(err.message || 'Failed to open verification document.');
+    }
   };
 
   const handleResolveComplaint = (id) => {
@@ -221,6 +266,209 @@ export default function AdminDashboard({ activeSection = 'admin' }) {
         </div>
         )}
       </div>
+
+      {/* Property Ownership Verification Review Queue */}
+      {activeSection === 'admin' && (
+        <div className="glass-card mt-6">
+          <div className="flex-between mb-4" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <h3 style={{ fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <ShieldCheck size={18} color="var(--primary)" /> Property Ownership Verifications
+              </h3>
+              <p className="text-xs text-muted">
+                Review owner-submitted ownership or authorization proofs before garages go live.
+              </p>
+            </div>
+            <select
+              style={{ width: 'auto', padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
+              value={verifFilter}
+              onChange={(e) => {
+                setVerifFilter(e.target.value);
+                loadVerifications(e.target.value);
+              }}
+            >
+              <option value="ALL">All Submitted</option>
+              <option value="PENDING">Pending Review</option>
+              <option value="APPROVED">Approved</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="ACTION_REQUIRED">Requires Changes</option>
+            </select>
+          </div>
+
+          {verifications.length === 0 ? (
+            <p className="text-xs text-muted">No property verification submissions found.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="sp-table">
+                <thead>
+                  <tr>
+                    <th>Property</th>
+                    <th>Owner</th>
+                    <th>Type</th>
+                    <th>Docs</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {verifications.map((v) => {
+                    const stMeta = getStatusMeta(v.verificationStatus);
+                    return (
+                      <tr key={v.parkingId}>
+                        <td>
+                          <strong>{v.title}</strong>
+                          <div className="text-xs text-muted">{v.location}</div>
+                        </td>
+                        <td>
+                          <div>{v.ownerName}</div>
+                          <div className="text-xs text-muted">{v.ownerEmail}</div>
+                        </td>
+                        <td>{v.verificationType || '—'}</td>
+                        <td>{v.documents?.length || 0}</td>
+                        <td>
+                          <span className={`badge ${stMeta.badgeClass}`}>{stMeta.label}</span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => {
+                              setReviewTarget(v);
+                              setReviewRemarks(v.verificationRemarks || '');
+                            }}
+                          >
+                            <Eye size={13} /> Inspect
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {reviewTarget && (
+        <div className="modal-overlay" onClick={() => setReviewTarget(null)}>
+          <div
+            className="modal-content"
+            style={{ maxWidth: '680px', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex-between mb-4 pb-2" style={{ borderBottom: '1px solid var(--border)' }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: '800' }}>{reviewTarget.title}</h3>
+                <p className="text-xs text-muted">
+                  Owner: {reviewTarget.ownerName} ({reviewTarget.ownerEmail}) • {reviewTarget.verificationType}
+                </p>
+              </div>
+              <button type="button" className="sp-icon-btn" onClick={() => setReviewTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1rem' }}>
+              {(reviewTarget.documents || []).map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex-between"
+                  style={{ padding: '0.65rem 0.8rem', borderRadius: '10px', background: 'var(--surface-2)', border: '1px solid var(--border)' }}
+                >
+                  <div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: '700' }}>
+                      {doc.documentType} — {doc.originalFilename}
+                    </div>
+                    <div className="text-xs text-muted">
+                      {formatFileSize(doc.fileSize)} • {formatDateTime(doc.uploadedAt)}
+                      {doc.description ? ` • ${doc.description}` : ''}
+                    </div>
+                  </div>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => openAdminDoc(doc)}>
+                    <Eye size={12} /> View File
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-1 mb-4">
+              <label className="text-xs font-semibold text-muted">
+                Review Remarks (required for Reject / Request Changes)
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Enter approval note or rejection/revision reason..."
+                value={reviewRemarks}
+                onChange={(e) => setReviewRemarks(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={reviewSubmitting}
+                onClick={() => handleAdminReview('REJECT')}
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={reviewSubmitting}
+                onClick={() => handleAdminReview('ACTION_REQUIRED')}
+              >
+                Request Changes
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={reviewSubmitting}
+                onClick={() => handleAdminReview('APPROVE')}
+              >
+                Approve Property
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {docPreview && (
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            URL.revokeObjectURL(docPreview.objectUrl);
+            setDocPreview(null);
+          }}
+        >
+          <div className="modal-content" style={{ maxWidth: '760px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="flex-between mb-3">
+              <strong>{docPreview.filename}</strong>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <a href={docPreview.objectUrl} download={docPreview.filename} className="btn btn-outline btn-sm">
+                  <Download size={13} /> Download
+                </a>
+                <button
+                  type="button"
+                  className="sp-icon-btn"
+                  onClick={() => {
+                    URL.revokeObjectURL(docPreview.objectUrl);
+                    setDocPreview(null);
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            {docPreview.mimeType === 'application/pdf' ? (
+              <iframe title={docPreview.filename} src={docPreview.objectUrl} style={{ width: '100%', height: '65vh', border: '1px solid var(--border)' }} />
+            ) : (
+              <img src={docPreview.objectUrl} alt={docPreview.filename} style={{ maxWidth: '100%', maxHeight: '65vh', display: 'block', margin: '0 auto' }} />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

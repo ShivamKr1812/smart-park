@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Phone, Heart, Star, Navigation, Eye } from 'lucide-react';
+import { MapPin, Phone, Heart, Star, Navigation, Eye, Edit2, Trash2 } from 'lucide-react';
+import { getStatusMeta } from './verificationUi';
 
 const vehicleEmoji = {
   CAR: '🚘',
@@ -144,10 +145,15 @@ export default function ParkingCard({
         )}
 
         {/* Dynamic Badge overlay */}
-        <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '0.4rem' }}>
+        <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           <span className={`badge ${isParkingFull ? 'badge-danger' : 'badge-success'}`}>
             {isParkingFull ? '🔴 Parking Full' : '🟢 Open'}
           </span>
+          {isOwner && parking.verificationStatus && (
+            <span className={`badge ${getStatusMeta(parking.verificationStatus).badgeClass}`}>
+              {getStatusMeta(parking.verificationStatus).label}
+            </span>
+          )}
           {hasEv && <span className="badge badge-warning" style={{ background: '#eff6ff', color: '#3b82f6', borderColor: '#bfdbfe' }}>⚡ EV Charging</span>}
         </div>
 
@@ -166,7 +172,7 @@ export default function ParkingCard({
           </button>
         )}
 
-        <div style={{ position: 'absolute', bottom: '12px', left: '12px', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text)', fontWeight: '700', fontSize: '0.9rem', background: 'rgba(255,255,255,0.88)', padding: '2px 8px', borderRadius: '6px' }}>
+        <div style={{ position: 'absolute', bottom: '12px', left: '12px', display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text)', fontWeight: '700', fontSize: '0.85rem', background: 'var(--surface-solid)', border: '1px solid var(--border)', padding: '3px 9px', borderRadius: '8px', boxShadow: 'var(--shadow-sm)' }}>
           <MapPin size={14} className="text-muted" />
           <span>{siteAddress.split(',')[0]}</span>
         </div>
@@ -284,8 +290,12 @@ export default function ParkingCard({
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.8rem', marginTop: '0.4rem' }}>
           {isOwner ? (
             <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => onEdit(parking)}>✏️ Edit</button>
-              <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={() => onDelete(siteId)}>🗑️ Delete</button>
+              <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={() => onEdit(parking)}>
+                <Edit2 size={13} /> Edit
+              </button>
+              <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={() => onDelete(siteId)}>
+                <Trash2 size={13} /> Delete
+              </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

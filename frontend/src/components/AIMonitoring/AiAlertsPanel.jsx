@@ -27,10 +27,20 @@ function getAlertIcon(category) {
 
 export default function AiAlertsPanel({ alerts, isDemo }) {
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [severityFilter, setSeverityFilter] = useState('ALL');
 
-  const filteredAlerts = alerts.filter((a) =>
-    categoryFilter === 'All' ? true : a.category === categoryFilter
-  );
+  const highCount = alerts.filter((a) => String(a.severity).toLowerCase() === 'high').length;
+  const medCount = alerts.filter((a) => String(a.severity).toLowerCase() === 'medium').length;
+  const lowCount = alerts.filter((a) => String(a.severity).toLowerCase() === 'low').length;
+
+  const filteredAlerts = alerts.filter((a) => {
+    const matchesCat = categoryFilter === 'All' ? true : a.category === categoryFilter;
+    const matchesSev =
+      severityFilter === 'ALL'
+        ? true
+        : String(a.severity || '').toUpperCase() === severityFilter;
+    return matchesCat && matchesSev;
+  });
 
   return (
     <section className="glass-card">
@@ -60,6 +70,42 @@ export default function AiAlertsPanel({ alerts, isDemo }) {
         </select>
       </div>
 
+      {alerts.length > 0 && (
+        <div className="aim-alert-chips">
+          <button
+            type="button"
+            className={`aim-alert-chip ${severityFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setSeverityFilter('ALL')}
+          >
+            All ({alerts.length})
+          </button>
+          <button
+            type="button"
+            className={`aim-alert-chip high ${severityFilter === 'HIGH' ? 'active' : ''}`}
+            onClick={() => setSeverityFilter(severityFilter === 'HIGH' ? 'ALL' : 'HIGH')}
+          >
+            <span className="aim-legend-dot" style={{ background: severityFilter === 'HIGH' ? '#ffffff' : '#ef4444' }} />
+            High ({highCount})
+          </button>
+          <button
+            type="button"
+            className={`aim-alert-chip medium ${severityFilter === 'MEDIUM' ? 'active' : ''}`}
+            onClick={() => setSeverityFilter(severityFilter === 'MEDIUM' ? 'ALL' : 'MEDIUM')}
+          >
+            <span className="aim-legend-dot" style={{ background: severityFilter === 'MEDIUM' ? '#ffffff' : '#f59e0b' }} />
+            Medium ({medCount})
+          </button>
+          <button
+            type="button"
+            className={`aim-alert-chip low ${severityFilter === 'LOW' ? 'active' : ''}`}
+            onClick={() => setSeverityFilter(severityFilter === 'LOW' ? 'ALL' : 'LOW')}
+          >
+            <span className="aim-legend-dot" style={{ background: severityFilter === 'LOW' ? '#ffffff' : '#0ea5e9' }} />
+            Low ({lowCount})
+          </button>
+        </div>
+      )}
+
       {alerts.length === 0 ? (
         <div className="aim-empty-state">
           <AlertTriangle size={34} style={{ margin: '0 auto 0.65rem auto', opacity: 0.45 }} />
@@ -80,14 +126,7 @@ export default function AiAlertsPanel({ alerts, isDemo }) {
 
             return (
               <div key={alert.id} className={`aim-alert-item ${sevClass}`}>
-                <div
-                  style={{
-                    padding: '0.5rem',
-                    borderRadius: '10px',
-                    background: sevClass === 'high' ? 'var(--danger-bg)' : sevClass === 'medium' ? 'var(--warning-bg)' : 'var(--primary-light)',
-                    color: sevClass === 'high' ? 'var(--danger)' : sevClass === 'medium' ? 'var(--warning)' : 'var(--primary)'
-                  }}
-                >
+                <div className={`aim-alert-icon-box ${sevClass}`}>
                   <Icon size={16} />
                 </div>
 
@@ -105,7 +144,9 @@ export default function AiAlertsPanel({ alerts, isDemo }) {
                   </div>
                   <p className="text-xs text-muted mt-1">{alert.description}</p>
                   <div className="flex-between text-xs text-muted mt-2">
-                    <span>{alert.facilityName}</span>
+                    <span className="badge" style={{ background: 'var(--surface-solid)', borderColor: 'var(--border)', fontSize: '0.66rem', color: 'var(--text-muted)' }}>
+                      {alert.facilityName}
+                    </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                       <Clock size={11} />{' '}
                       {alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}

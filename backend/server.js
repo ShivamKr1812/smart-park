@@ -24,6 +24,12 @@ const {
   normalizeParkingStatus
 } = require("./routes/parkingOwners");
 const { createAiMonitoringRouter } = require("./routes/aiMonitoring");
+const {
+  initPropertyVerificationSchema,
+  createOwnerVerificationRouter,
+  createOwnerAccountPortfolioRouter,
+  createAdminVerificationRouter
+} = require("./routes/propertyVerification");
 require("dotenv").config();
 
 const app = express();
@@ -202,6 +208,9 @@ const initDb = async () => {
 
     // Create/Verify Park Owners, Normalized Parking Slots, and Booking Slot Links
     await initParkOwnerAndSlotsSchema(client);
+
+    // Create/Verify Property Ownership Verification Schema & Private Upload Dir
+    await initPropertyVerificationSchema(client);
 
     console.log("PostgreSQL schemas verified successfully.");
     usePostgres = true;
@@ -414,7 +423,8 @@ function formatUser(row) {
     phoneVerified: Boolean(row.phone_verified),
     role: row.role,
     wallet: Number(row.wallet || 0),
-    vehicles: typeof row.vehicles === 'string' ? JSON.parse(row.vehicles) : (row.vehicles || [])
+    vehicles: typeof row.vehicles === 'string' ? JSON.parse(row.vehicles) : (row.vehicles || []),
+    createdAt: row.created_at || null
   };
 }
 
@@ -441,6 +451,12 @@ function formatParking(row) {
     openingTime: row.opening_time || null,
     closingTime: row.closing_time || null,
     parkingStatus: row.parking_status || "ACTIVE",
+    verificationStatus: row.verification_status || "NOT_SUBMITTED",
+    verificationType: row.verification_type || null,
+    verificationRemarks: row.verification_remarks || "",
+    verificationSubmittedAt: row.verification_submitted_at || null,
+    verificationReviewedAt: row.verification_reviewed_at || null,
+    createdAt: row.created_at || null,
     rating: Number(row.rating || 0),
     totalRatings: Number(row.total_ratings || 0),
     latitude: row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null,
@@ -1175,9 +1191,10 @@ app.post("/add", async (req, res) => {
           `INSERT INTO parkings (
              title, location, price, phone, owner_id, park_owner_id, slots, pricing,
              latitude, longitude, amenities, image_url, operating_hours,
-             description, city, state, pincode, opening_time, closing_time, parking_status
+             description, city, state, pincode, opening_time, closing_time, parking_status,
+             verification_status
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, COALESCE($18::time, '00:00:00'), COALESCE($19::time, '23:59:59'), $20)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, COALESCE($18::time, '00:00:00'), COALESCE($19::time, '23:59:59'), $20, 'NOT_SUBMITTED')
            RETURNING *`,
           [
             title,
@@ -1434,6 +1451,12 @@ app.post("/book", async (req, res) => {
         }
 
         const parking = parkingRes.rows[0];
+        if (String(parking.verification_status || "NOT_SUBMITTED").toUpperCase() !== "APPROVED") {
+          await client.query("ROLLBACK");
+          return res.status(403).json({
+            error: "This parking facility is awaiting ownership verification and is not yet open for public bookings."
+          });
+        }
         let slots = typeof parking.slots === 'string' ? JSON.parse(parking.slots) : parking.slots;
         if (!Array.isArray(slots)) slots = [];
         const pricingObj = typeof parking.pricing === 'string' ? JSON.parse(parking.pricing) : (parking.pricing || {});
@@ -1864,6 +1887,13 @@ app.put("/rate/:id", async (req, res) => {
 
 // Park Owners AI Monitoring API (owner-isolated)
 app.use("/api/owners/ai-monitoring", createAiMonitoringRouter({ pool, authenticateToken }));
+
+// Park Owners Property Verification & Portfolio APIs (owner-isolated)
+app.use("/api/owners/verifications", createOwnerVerificationRouter({ pool, authenticateToken }));
+app.use("/api/owners/account-portfolio", createOwnerAccountPortfolioRouter({ pool, authenticateToken }));
+
+// Admin Property Verification Review API
+app.use("/api/admin/verifications", createAdminVerificationRouter({ pool, authenticateToken }));
 
 // Park Owners Profile API
 app.use("/api/owners", createParkOwnerRouter({ pool, authenticateToken }));

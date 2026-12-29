@@ -209,6 +209,7 @@ export function fetchDemoMonitoringData() {
       timestamp: isoMinutesAgo(1),
       authorizationStatus: 'Authorized',
       recognitionStatus: 'Matched',
+      capturedImageUrl: `${process.env.PUBLIC_URL || ''}/anpr-capture-1.jpg`,
       isSimulated: true
     },
     {
@@ -223,6 +224,7 @@ export function fetchDemoMonitoringData() {
       timestamp: isoMinutesAgo(2),
       authorizationStatus: 'Authorized',
       recognitionStatus: 'Matched',
+      capturedImageUrl: `${process.env.PUBLIC_URL || ''}/anpr-capture-2.jpg`,
       isSimulated: true
     },
     {
@@ -237,6 +239,7 @@ export function fetchDemoMonitoringData() {
       timestamp: isoMinutesAgo(6),
       authorizationStatus: 'Unauthorized',
       recognitionStatus: 'Flagged',
+      capturedImageUrl: `${process.env.PUBLIC_URL || ''}/anpr-capture-3.jpg`,
       isSimulated: true
     },
     {
@@ -251,6 +254,7 @@ export function fetchDemoMonitoringData() {
       timestamp: isoMinutesAgo(14),
       authorizationStatus: 'Pending Review',
       recognitionStatus: 'Low Confidence',
+      capturedImageUrl: `${process.env.PUBLIC_URL || ''}/anpr-capture-4.jpg`,
       isSimulated: true
     }
   ];

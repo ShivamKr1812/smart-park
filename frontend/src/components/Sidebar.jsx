@@ -7,7 +7,6 @@ import {
   User,
   Landmark,
   Settings2,
-  QrCode,
   ShieldAlert,
   Cpu,
   LogOut,
@@ -46,7 +45,6 @@ export default function Sidebar({
     owner: [
       { id: 'owner-dashboard', label: 'Garages & Spots', icon: Landmark },
       { id: 'owner-pricing', label: 'Pricing Grid', icon: Settings2 },
-      { id: 'owner-scanner', label: 'QR Scanner', icon: QrCode },
       { id: 'owner-ai-monitoring', label: 'AI Monitoring', icon: Cctv },
       { id: 'owner-vehicle-management', label: 'Real-Time Vehicle Management', icon: CarFront },
       { id: 'profile', label: 'Profile & Wallet', icon: User }
@@ -109,7 +107,11 @@ export default function Sidebar({
       <nav className="sp-sidebar-nav">
         {items.map((item) => {
           const Icon = item.icon;
-          const isActive = currentPage === item.id;
+          const isProfileChild =
+            item.id === 'profile' &&
+            (currentPage === 'owner-account-details' ||
+              currentPage === 'owner-ownership-verification');
+          const isActive = currentPage === item.id || isProfileChild;
           return (
             <div key={item.id} className="sp-sidebar-item-wrap">
               <button

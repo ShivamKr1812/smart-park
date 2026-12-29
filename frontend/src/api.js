@@ -370,5 +370,82 @@ export const api = {
       credentials: 'include'
     });
     return { data: await parseJson(res, "Failed to fetch AI monitoring telemetry") };
+  },
+
+  // Owner Property Ownership / Authorization Verification
+  async getOwnerVerificationProperties() {
+    const res = await fetch(`${API_URL}/api/owners/verifications/properties`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    return { data: await parseJson(res, "Failed to load verification properties") };
+  },
+
+  async getOwnerVerificationProperty(parkingId) {
+    const res = await fetch(`${API_URL}/api/owners/verifications/properties/${parkingId}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    return { data: await parseJson(res, "Failed to load property verification details") };
+  },
+
+  async submitPropertyVerification(parkingId, formData) {
+    const res = await fetch(`${API_URL}/api/owners/verifications/properties/${parkingId}/submit`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      credentials: 'include',
+      body: formData
+    });
+    return { data: await parseJson(res, "Failed to submit verification documents") };
+  },
+
+  async getOwnerAccountPortfolio() {
+    const res = await fetch(`${API_URL}/api/owners/account-portfolio`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    return { data: await parseJson(res, "Failed to load owner account details") };
+  },
+
+  async fetchSecureDocumentBlob(secureFilePath) {
+    const url = secureFilePath.startsWith('http') ? secureFilePath : `${API_URL}${secureFilePath}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    if (!res.ok) {
+      let msg = `Failed to load document (HTTP ${res.status})`;
+      try {
+        const errJson = await res.json();
+        if (errJson?.error) msg = errJson.error;
+      } catch (_) {}
+      throw new Error(msg);
+    }
+    return await res.blob();
+  },
+
+  // Admin Property Verification Review
+  async getAdminVerifications(status = 'ALL') {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await fetch(`${API_URL}/api/admin/verifications${qs}`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    return { data: await parseJson(res, "Failed to load property verification requests") };
+  },
+
+  async reviewPropertyVerification(parkingId, decision, remarks = '') {
+    const res = await fetch(`${API_URL}/api/admin/verifications/${parkingId}/review`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      credentials: 'include',
+      body: JSON.stringify({ decision, remarks })
+    });
+    return { data: await parseJson(res, "Failed to submit verification review") };
   }
 };

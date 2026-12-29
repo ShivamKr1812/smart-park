@@ -71,49 +71,51 @@ export default function OccupancyVisualization({ facilities, selectedFacilityId 
         </div>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-          gap: '0.75rem',
-          marginBottom: '1rem'
-        }}
-      >
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--surface-2)' }}>
+      <div className="aim-occ-stats-grid">
+        <div className="aim-occ-stat total">
           <span className="text-xs text-muted">Total Slots</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800' }}>{totals.total}</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800' }}>{totals.total}</div>
         </div>
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--danger-bg)' }}>
+        <div className="aim-occ-stat occupied">
           <span className="text-xs text-muted">Occupied</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--danger)' }}>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#ef4444' }}>
             {totals.occupied}
           </div>
         </div>
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--success-bg)' }}>
+        <div className="aim-occ-stat available">
           <span className="text-xs text-muted">Available</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--success)' }}>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#10b981' }}>
             {totals.available}
           </div>
         </div>
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--warning-bg)' }}>
+        <div className="aim-occ-stat reserved">
           <span className="text-xs text-muted">Reserved</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--warning)' }}>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#f59e0b' }}>
             {totals.reserved}
           </div>
         </div>
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--surface-2)' }}>
+        <div className="aim-occ-stat unavailable">
           <span className="text-xs text-muted">Unavailable</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800', color: '#64748b' }}>
             {totals.unavailable}
           </div>
         </div>
-        <div style={{ padding: '0.7rem', borderRadius: '10px', background: 'var(--primary-light)' }}>
+        <div className="aim-occ-stat rate">
           <span className="text-xs text-muted">Occupancy %</span>
-          <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--primary)' }}>
+          <div style={{ fontSize: '1.3rem', fontWeight: '800', color: 'var(--primary)' }}>
             {occupancyPct}%
           </div>
         </div>
       </div>
+
+      {totals.total > 0 && (
+        <div className="aim-occ-segment-bar" title="Available / Occupied / Reserved / Unavailable distribution">
+          <div style={{ width: `${(totals.available / totals.total) * 100}%`, background: '#10b981' }} />
+          <div style={{ width: `${(totals.occupied / totals.total) * 100}%`, background: '#ef4444' }} />
+          <div style={{ width: `${(totals.reserved / totals.total) * 100}%`, background: '#f59e0b' }} />
+          <div style={{ width: `${(totals.unavailable / totals.total) * 100}%`, background: '#64748b' }} />
+        </div>
+      )}
 
       {scopedFacilities.length > 1 && (
         <div className="sp-tabs" style={{ marginBottom: '0.75rem' }}>

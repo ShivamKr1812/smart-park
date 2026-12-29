@@ -38,6 +38,7 @@ backend/.env
 backend/.env.local
 backend/config/
 backend/uploads/
+backend/private_uploads/
 backend/logs/
 
 # Database
