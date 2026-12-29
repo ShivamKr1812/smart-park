@@ -11,8 +11,20 @@ import {
   ShieldAlert,
   Cpu,
   LogOut,
-  Car
+  Car,
+  Cctv,
+  CarFront,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
+
+function getInitials(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return 'U';
+  const parts = clean.split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function Sidebar({
   currentUser,
@@ -35,6 +47,8 @@ export default function Sidebar({
       { id: 'owner-dashboard', label: 'Garages & Spots', icon: Landmark },
       { id: 'owner-pricing', label: 'Pricing Grid', icon: Settings2 },
       { id: 'owner-scanner', label: 'QR Scanner', icon: QrCode },
+      { id: 'owner-ai-monitoring', label: 'AI Monitoring', icon: Cctv },
+      { id: 'owner-vehicle-management', label: 'Real-Time Vehicle Management', icon: CarFront },
       { id: 'profile', label: 'Profile & Wallet', icon: User }
     ],
     admin: [
@@ -54,21 +68,38 @@ export default function Sidebar({
       ? 'Owner Workspace'
       : 'Parker Portal';
 
+  const userInitials = getInitials(currentUser?.name || currentUser?.email);
+
   return (
     <aside className={`sp-sidebar ${isExpanded ? 'expanded' : 'collapsed'}`}>
-      {/* Brand Header */}
+      {/* Brand Header + Collapse/Expand Toggle */}
       <div className="sp-sidebar-brand">
-        <div className="sp-sidebar-logo">
-          <Car size={22} />
-        </div>
-        {isExpanded && (
-          <div className="sp-sidebar-brand-text">
-            <span className="sp-sidebar-title">
-              PARK<span style={{ color: '#f97316' }}>EASEAI</span>
-            </span>
-            <span className="sp-sidebar-subtitle">{roleSubtitle}</span>
+        <div className="sp-sidebar-brand-left">
+          <div className="sp-sidebar-logo" title={!isExpanded ? 'PARKEASEAI' : undefined}>
+            <Car size={22} />
           </div>
-        )}
+          {isExpanded && (
+            <div className="sp-sidebar-brand-text">
+              <span className="sp-sidebar-title">
+                PARK<span style={{ color: '#f97316' }}>EASEAI</span>
+              </span>
+              <span className="sp-sidebar-subtitle">{roleSubtitle}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="sp-sidebar-item-wrap">
+          <button
+            type="button"
+            className="sp-sidebar-toggle"
+            onClick={() => setIsExpanded((prev) => !prev)}
+            aria-label={isExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
+            title={isExpanded ? 'Collapse Sidebar' : 'Expand Sidebar'}
+          >
+            {isExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+          </button>
+          {!isExpanded && <span className="sp-sidebar-tooltip">Expand Sidebar</span>}
+        </div>
       </div>
 
       {/* Section Label */}
@@ -102,19 +133,47 @@ export default function Sidebar({
         })}
       </nav>
 
-      {/* Footer */}
+      {/* Footer: User Avatar + Sign Out + Copyright */}
       <div className="sp-sidebar-footer">
-        <button
-          type="button"
-          className="sp-sidebar-item sp-sidebar-logout"
-          onClick={onLogout}
-          title={!isExpanded ? 'Sign Out' : undefined}
-        >
-          <span className="sp-sidebar-icon">
-            <LogOut size={18} />
-          </span>
-          {isExpanded && <span className="sp-sidebar-label">Sign Out</span>}
-        </button>
+        <div className="sp-sidebar-item-wrap">
+          <button
+            type="button"
+            className="sp-sidebar-user"
+            onClick={() => setCurrentPage('profile')}
+            title={!isExpanded ? currentUser?.name || 'Profile & Wallet' : undefined}
+          >
+            <span className="sp-sidebar-avatar">{userInitials}</span>
+            {isExpanded && (
+              <div className="sp-sidebar-user-meta">
+                <span className="sp-sidebar-user-name">
+                  {currentUser?.name || 'Account'}
+                </span>
+                <span className="sp-sidebar-user-role">{role}</span>
+              </div>
+            )}
+          </button>
+          {!isExpanded && (
+            <span className="sp-sidebar-tooltip">
+              {currentUser?.name ? `${currentUser.name} (${role})` : 'Profile & Wallet'}
+            </span>
+          )}
+        </div>
+
+        <div className="sp-sidebar-item-wrap">
+          <button
+            type="button"
+            className="sp-sidebar-item sp-sidebar-logout"
+            onClick={onLogout}
+            title={!isExpanded ? 'Sign Out' : undefined}
+          >
+            <span className="sp-sidebar-icon">
+              <LogOut size={18} />
+            </span>
+            {isExpanded && <span className="sp-sidebar-label">Sign Out</span>}
+          </button>
+          {!isExpanded && <span className="sp-sidebar-tooltip">Sign Out</span>}
+        </div>
+
         {isExpanded && (
           <div className="sp-sidebar-copy">© 2026 PARKEASEAI. All Rights Reserved.</div>
         )}

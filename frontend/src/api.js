@@ -360,5 +360,15 @@ export const api = {
       credentials: 'include'
     });
     return { data: await parseJson(res, "Failed to resolve current address") };
+  },
+
+  // Owner AI Monitoring (Live Mode)
+  async getOwnerAiMonitoring() {
+    const res = await fetch(`${API_URL}/api/owners/ai-monitoring`, {
+      method: 'GET',
+      headers: getAuthHeaders(),
+      credentials: 'include'
+    });
+    return { data: await parseJson(res, "Failed to fetch AI monitoring telemetry") };
   }
 };

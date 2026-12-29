@@ -12,6 +12,7 @@ import HistoryPage from './components/HistoryPage';
 import SupportPage from './components/SupportPage';
 import LandingPage from './components/LandingPage';
 import BookingPage from './components/BookingPage';
+import AIMonitoringPage from './components/AIMonitoring/AIMonitoringPage';
 
 export default function App() {
   const navigate = useNavigate();
@@ -28,7 +29,14 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem('smartpark-theme') === 'dark';
   });
-  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [sidebarExpanded, setSidebarExpanded] = useState(() => {
+    return localStorage.getItem('smartpark-sidebar-expanded') !== 'false';
+  });
+
+  // Persist sidebar expanded/collapsed state
+  useEffect(() => {
+    localStorage.setItem('smartpark-sidebar-expanded', String(sidebarExpanded));
+  }, [sidebarExpanded]);
 
   // Apply dark mode to the HTML root element and persist
   useEffect(() => {
@@ -174,6 +182,9 @@ export default function App() {
     }
 
     if (currentUser.role === 'owner') {
+      if (currentPage === 'owner-ai-monitoring') {
+        return <AIMonitoringPage currentUser={currentUser} />;
+      }
       const initialTab =
         currentPage === 'owner-pricing'
           ? 'pricing'
@@ -224,6 +235,7 @@ export default function App() {
       return 'Admin Console';
     }
     if (currentUser.role === 'owner') {
+      if (currentPage === 'owner-ai-monitoring') return 'AI Monitoring';
       if (currentPage === 'owner-pricing') return 'Pricing Grid';
       if (currentPage === 'owner-scanner') return 'QR Scanner Simulator';
       return 'Owner Workspace — Garages & Spots';

@@ -23,6 +23,7 @@ const {
   createParkOwnerRouter,
   normalizeParkingStatus
 } = require("./routes/parkingOwners");
+const { createAiMonitoringRouter } = require("./routes/aiMonitoring");
 require("dotenv").config();
 
 const app = express();
@@ -1860,6 +1861,9 @@ app.put("/rate/:id", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// Park Owners AI Monitoring API (owner-isolated)
+app.use("/api/owners/ai-monitoring", createAiMonitoringRouter({ pool, authenticateToken }));
 
 // Park Owners Profile API
 app.use("/api/owners", createParkOwnerRouter({ pool, authenticateToken }));
